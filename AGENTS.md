@@ -21,4 +21,5 @@
 - `npm test` (or `node ../.scripts/fleet.mjs test pi-lingual`)
 - `npm run build`
 - `npm run typecheck`
+- `npm run e2e` (typechecks `tsconfig.e2e.json`, then runs `tests/e2e/*.e2e.ts`; every lane self-skips unless `PI_LINGUAL_E2E=1` and the `pi` CLI is on PATH, so a plain run costs nothing)
 - `node ../.scripts/fleet.mjs docs pi-lingual`
