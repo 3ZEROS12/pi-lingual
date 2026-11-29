@@ -93,6 +93,7 @@ export const LANGUAGES: Record<string, LanguageInfo> = {
 
 const LANG_ALIASES: Record<string, string> = {
   cn: "zh",
+  chinese: "zh",
   mandarin: "zh",
   "zh-cn": "zh",
   "zh-hans": "zh",

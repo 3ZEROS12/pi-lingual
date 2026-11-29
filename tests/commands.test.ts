@@ -6,6 +6,7 @@ import {
   createLingualArgumentCompleter,
   type CommandHandlers,
 } from "../src/commands.js";
+import { createLingualAutocompleteProvider } from "../src/completions.js";
 import { createHudManager, type HudManager } from "../src/hud.js";
 import { LingualSessionController } from "../src/fsm.js";
 import { getDefaultFactoryModes } from "../src/modes.js";
@@ -265,21 +266,35 @@ test("commands: numeric index and custom mode id resolve against the enabled mod
   assert.equal(state.mode, "direct", "disabled modes must drop out of index resolution");
 });
 
-test("commands: mode picker uses ctx.ui.select when the host offers it", async () => {
+test("commands: mode picker hub uses ctx.ui.select for modes and quick settings", async () => {
   const picked: Array<{ title: string; labels: string[] }> = [];
   const h = createHarness({
     select: async (title, labels) => {
       picked.push({ title, labels });
-      return labels.find((label) => label.startsWith("2."));
+      if (labels.some((l) => l.startsWith("2."))) return labels.find((label) => label.startsWith("2."));
+      return undefined;
     },
   });
   const { handlers, state, ctx } = h;
 
   await handlers.masterCommandHandler("", ctx);
   assert.equal(picked.length, 1);
-  assert.equal(picked[0].title, "Lingual mode");
-  assert.deepEqual(picked[0].labels, ["0. Off", "1. Companion ●", "2. Direct"]);
+  assert.ok(picked[0].title.startsWith("Lingual (en ⇄ ja · companion)"), picked[0].title);
+  assert.deepEqual(picked[0].labels.slice(0, 3), ["0. Off", "1. Companion ●", "2. Direct"]);
+  assert.ok(picked[0].labels.some((l) => l.includes("Language pair")));
+  assert.ok(picked[0].labels.some((l) => l.includes("Settings & help")));
   assert.equal(state.mode, "direct");
+
+  const hubNav = createHarness({
+    select: async (_title, labels) => {
+      if (labels.some((l) => l.startsWith("⚙ Language pair"))) return labels.find((l) => l.startsWith("⚙ Language pair"));
+      if (labels.some((l) => l.startsWith("⇄ Swap"))) return labels.find((l) => l.startsWith("⇄ Swap"));
+      return undefined;
+    },
+  });
+  await hubNav.handlers.masterCommandHandler("", hubNav.ctx);
+  assert.equal(hubNav.state.sourceLang, "ja");
+  assert.equal(hubNav.state.targetLang, "en");
 
   const cancelled = createHarness({ select: async () => undefined });
   await cancelled.handlers.masterCommandHandler(undefined, cancelled.ctx);
@@ -802,9 +817,79 @@ test("commands: /lingual default selects the startup mode and help documents the
   assert.ok(help.includes("mode [list|new|edit|clone|add|rm|toggle|reset]"));
   assert.ok(help.includes("reasoning [off|minimal|low|medium|high]"));
   assert.ok(help.includes("reply [on|off|toggle]"));
+  assert.ok(help.includes("lingual_config"));
   assert.ok(help.includes("keys: alt+c copy · alt+r rewrite editor"));
   await handlers.masterCommandHandler("?", ctx);
   assert.ok(lastNotification(h).msg.includes("/lingual · picker"));
+});
+
+test("commands: bare subcommands open interactive selectors for lang, loadout, reasoning, reply, default, and mode", async () => {
+  const picks: string[] = [];
+  const queue: Array<(labels: string[]) => string | undefined> = [
+    (labels) => labels.find((l) => l.startsWith("zh ·")),
+    (labels) => labels.find((l) => l.startsWith("en ·")),
+    (labels) => labels.find((l) => l.startsWith("⇄ Swap")),
+    (labels) => labels.find((l) => l.startsWith("Custom ISO")),
+    (labels) => labels.find((l) => l.startsWith("ja ·")),
+    (labels) => labels.find((l) => l.startsWith("commit ·")),
+    (labels) => labels.find((l) => l.startsWith("medium")),
+    (labels) => labels.find((l) => l.startsWith("on ·")),
+    (labels) => labels.find((l) => l.startsWith("direct ·")),
+    (labels) => labels.find((l) => l.startsWith("toggle ·")),
+    (labels) => labels.find((l) => l.startsWith("commit ·")),
+  ];
+  const inputQueue = ["pt"];
+  const h = createHarness({
+    select: async (title, labels) => {
+      picks.push(title);
+      const next = queue.shift();
+      return next ? next(labels) : undefined;
+    },
+    input: async () => inputQueue.shift(),
+  });
+  const { handlers, state, ctx } = h;
+
+  await handlers.switchLangHandler("", ctx);
+  assert.equal(state.sourceLang, "zh");
+  assert.equal(state.targetLang, "en");
+
+  await handlers.masterCommandHandler("lang", ctx);
+  assert.equal(state.sourceLang, "en");
+  assert.equal(state.targetLang, "zh");
+
+  await handlers.switchLangHandler("", ctx);
+  assert.equal(state.sourceLang, "pt");
+  assert.equal(state.targetLang, "ja");
+
+  await handlers.masterCommandHandler("loadout", ctx);
+  assert.equal(state.mode, "commit");
+
+  await handlers.masterCommandHandler("reasoning", ctx);
+  assert.equal(state.reasoning, "medium");
+
+  await handlers.masterCommandHandler("reply", ctx);
+  assert.equal(state.replyInSourceLang, true);
+
+  await handlers.masterCommandHandler("default", ctx);
+  assert.ok(lastNotification(h).msg.includes("[lingual] default mode: direct"));
+
+  await handlers.masterCommandHandler("mode", ctx);
+  assert.equal(state.modes.find((m) => m.id === "commit")?.enabled, false);
+  assert.ok(picks.some((t) => t.includes("Lingual mode manager")));
+  assert.ok(picks.some((t) => t.includes("Lingual preset loadout")));
+});
+
+test("commands: /lang swap and /lingual lang swap exchange source and target cleanly", async () => {
+  const h = createHarness({ state: { sourceLang: "zh", targetLang: "ja", explainLang: "zh" } });
+  await h.handlers.switchLangHandler("swap", h.ctx);
+  assert.equal(h.state.sourceLang, "ja");
+  assert.equal(h.state.targetLang, "zh");
+  assert.equal(h.state.explainLang, "ja");
+
+  await h.handlers.masterCommandHandler("lang swap", h.ctx);
+  assert.equal(h.state.sourceLang, "zh");
+  assert.equal(h.state.targetLang, "ja");
+  assert.equal(h.state.explainLang, "zh");
 });
 
 test("commands: argument completions cover subcommands, mode ops, ids, loadouts, languages, and controls", async () => {
@@ -849,21 +934,49 @@ test("commands: argument completions cover subcommands, mode ops, ids, loadouts,
   }
 
   const langs = values("lang ");
-  for (const code of ["lang en", "lang zh", "lang ja"]) {
+  for (const code of ["lang en", "lang zh", "lang ja", "lang swap", "lang list"]) {
     assert.ok(langs.includes(code), `missing language completion ${code}`);
   }
+  const zhPairHints = values("lang zh");
+  assert.ok(zhPairHints.includes("lang zh en"), `typing valid source code should expand pair hints: ${zhPairHints.join(", ")}`);
+  assert.ok(zhPairHints.includes("lang zh ja"));
+
+  const toggledOff = h.state.modes.find((m) => m.id === "review");
+  assert.ok(toggledOff);
+  await h.handlers.masterCommandHandler("mode toggle review", h.ctx);
+  assert.ok(values("mode toggle ").includes("mode toggle review"), "disabled modes must remain completable to re-enable");
+  assert.ok(values("mode clone ").includes("mode clone spec"), "presets must complete under mode clone");
 
   assert.ok(values("default ").includes("default direct"));
 
   const langSurface = createLingualArgumentCompleter(h.state, "lang");
   const langValues = (prefix: string): string[] => completionValues(langSurface, prefix);
   const firstCodes = langValues("");
-  for (const code of ["en", "zh", "ja", "ko", "list"]) {
+  for (const code of ["en", "zh", "ja", "ko", "swap", "list"]) {
     assert.ok(firstCodes.includes(code), `missing /lang code ${code}: ${firstCodes.join(", ")}`);
   }
+  assert.ok(langValues("zh").includes("zh en"), "/lang zh should expand direct target pair suggestions");
   const secondCodes = langValues("lang ");
   assert.ok(secondCodes.includes("lang en"));
   assert.ok(secondCodes.includes("lang zh"));
+
+  let delegated = 0;
+  const wrapped = createLingualAutocompleteProvider(h.state, {
+    getSuggestions() {
+      delegated++;
+      return null;
+    },
+    applyCompletion(lines, cursorLine, cursorCol, item, prefix) {
+      return { lines, cursorLine, cursorCol, item, prefix } as never;
+    },
+  });
+  const forcedLang = await wrapped.getSuggestions(["/lingual lang "], 0, 14, { signal: new AbortController().signal, force: true });
+  assert.equal(delegated, 0, "Tab (force=true) inside /lingual lang must not fall back to file completion");
+  assert.ok(forcedLang?.items.some((i) => i.value === "lang zh"));
+  assert.equal(forcedLang?.prefix, "lang ");
+
+  await wrapped.getSuggestions(["look at ./"], 0, 10, { signal: new AbortController().signal, force: true });
+  assert.equal(delegated, 1, "non-lingual lines must still delegate to host autocomplete");
 });
 
 test("commands: copy warns without a card and last re-renders the cached result", async () => {

@@ -7,7 +7,7 @@
 ## Product Surface
 - Two core modes plus off: `companion` (pass-through prompt + async bilingual HUD), `direct` (transform prompt, keep code and stack traces untouched), `off` (no widget, no calls).
 - Declarative custom modes via `CustomModeConfig` (`prompt`, `delivery`, `includeGitDiff`, `avoid`, `vocab`, `reasoning`, plus legacy `flow`, `action`, `hud`, `target`, `killList`), plus preset loadouts `spec`, `commit`, `oss`, `yap` through `/lingual loadout`.
-- Commands: `/lingual`, `/l`, `/lang`; mode picker accepts `1` (companion), `2` (direct), `0` (off) and any enabled mode id.
+- Command: single unambiguous `/lingual`; bare subcommands open interactive `select` hub & pickers (`lang`, `mode`, `loadout`, `model`, `reasoning`, `reply`, `default`), `addAutocompleteProvider` enables `Tab` argument completions, and `lingual_config` lets agents inspect/configure `lingual.json` + custom modes live without touching `before_agent_start`.
 - Shortcuts: `alt+c`, `alt+r`.
 
 ## Runtime Invariants

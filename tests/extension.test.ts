@@ -325,15 +325,14 @@ function lastNotification(testCtx: TestCtx): { message: string; level?: string }
   return item;
 }
 
-test("extension: registers commands, shortcuts, events, and argument completions without before_agent_start", async () => {
+test("extension: registers single unambiguous /lingual command, shortcuts, events, and completions without before_agent_start", async () => {
   const pi = makePi();
   const factory = await loadExtension();
   factory(pi);
 
-  assert.deepEqual(Object.keys(pi.commands).sort(), ["l", "lang", "lingual"]);
-  assert.equal(pi.commands.l.handler, pi.commands.lingual.handler, "/l must alias /lingual");
+  assert.deepEqual(Object.keys(pi.commands), ["lingual"]);
   assert.ok(pi.commands.lingual.description?.includes("/lingual"));
-  assert.ok(pi.commands.lang.description?.includes("/lang"));
+  assert.ok(pi.commands.lingual.description?.includes("lingual_config"));
 
   assert.deepEqual(Object.keys(pi.shortcuts).sort(), ["alt+c", "alt+r"]);
   for (const key of ["alt+c", "alt+r"]) {
@@ -364,16 +363,6 @@ test("extension: registers commands, shortcuts, events, and argument completions
   assert.ok(model.includes("model session"));
   const loadout = completionValues(pi.commands.lingual.getArgumentCompletions, "loadout ");
   assert.ok(loadout.includes("loadout spec"));
-
-  assert.deepEqual(
-    completionValues(pi.commands.l.getArgumentCompletions, "mode "),
-    completionValues(pi.commands.lingual.getArgumentCompletions, "mode ")
-  );
-  const langCodes = completionValues(pi.commands.lang.getArgumentCompletions, "");
-  for (const code of ["en", "zh", "ja", "list"]) {
-    assert.ok(langCodes.includes(code), `missing /lang completion ${code}: ${langCodes.join(", ")}`);
-  }
-  assert.ok(completionValues(pi.commands.lang.getArgumentCompletions, "lang ").includes("lang en"));
 });
 
 test("extension: TUI widget factories render at 80/40, invalidate, and honor live theme tokens", async (t) => {
@@ -514,7 +503,7 @@ test("extension: direct transform rewrites text and grafts code blocks and stack
   ]);
 
   await fireLifecycle(pi, "session_start", { reason: "new" }, ctx.ctx);
-  await runCommand(pi, "lang", "zh en", ctx.ctx);
+  await runCommand(pi, "lingual", "lang zh en", ctx.ctx);
   await runCommand(pi, "lingual", "2", ctx.ctx);
   assert.equal(pi.events.input?.length, 1);
 
@@ -657,7 +646,7 @@ test("extension: off mode, slash/shell/note input, and target-language prompts b
   assert.equal(ctx.modelCalls, 0);
 
   await runCommand(pi, "lingual", "1", ctx.ctx);
-  await runCommand(pi, "lang", "zh en", ctx.ctx);
+  await runCommand(pi, "lingual", "lang zh en", ctx.ctx);
 
   for (const text of ["/help", "!echo hello", "pin: remember this", "便签：记住这件事"]) {
     const before = Date.now();
@@ -840,7 +829,7 @@ test("extension: /lingual reply on appends the native guard to direct transform 
   const ctx = makeCtx([JSON.stringify({ direct: "Refactor the loader." })]);
 
   await fireLifecycle(pi, "session_start", { reason: "new" }, ctx.ctx);
-  await runCommand(pi, "lang", "zh en", ctx.ctx);
+  await runCommand(pi, "lingual", "lang zh en", ctx.ctx);
   await runCommand(pi, "lingual", "reply on", ctx.ctx);
   await runCommand(pi, "lingual", "2", ctx.ctx);
 

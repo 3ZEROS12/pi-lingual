@@ -42,15 +42,17 @@ pi install npm:pi-lingual
 | `yap` | 280 字内高密度技术短帖（无 emoji） | 剪贴板 |
 
 ```text
-/lingual                  # 模式选择器（0 关闭，1 companion，2 direct，或自定义 id）
-/lingual lang ja en       # 设置语言方向（短命令 /lang es en；lang list 查看代码）
-/lingual loadout spec     # 应用并激活预设
+/lingual                  # 交互总控菜单（0 关闭，1 companion，2 direct，语言、预设、模型与设置）
+/lingual lang             # 交互式源/目标语言两步选择或一键互换（/lingual lang ja en、swap）
+/lingual loadout          # 交互式预设选择器（spec | commit | oss | yap）
 /lingual model            # 选择 fast（默认同家最轻量模型）、session 或指定模型
-/lingual reasoning low    # off（默认）| minimal | low | medium | high
-/lingual reply on         # 改写模式下要求 agent 用源语言回复
-/lingual mode ...         # new | edit | clone | add | rm | toggle | reset | list
-/lingual status | lock | unlock
+/lingual reasoning        # 交互选择或 off（默认）| minimal | low | medium | high
+/lingual reply            # 交互选择或 on | off | toggle
+/lingual mode             # 模式管理菜单（switch | new | edit | clone | toggle | rm | reset）
+/lingual default | status | lock | unlock
 ```
+
+提示：所有子命令不带参数都会打开交互菜单；行内输入参数按 `Tab` 补全；也可以直接在对话里让 agent 帮你配置（内置 `lingual_config` 工具支持直接查看、切换设置或创建自定义模式）。
 
 快捷键：`alt+c` 复制当前或上一张卡片；`alt+r` 原地改写编辑器草稿且不发送（跳过 `/` 或 `!`，模型思考期间若有新输入则放弃覆盖，目标为剪贴板时直接复制）。
 

@@ -19,8 +19,10 @@ import { normalizeLangCode, SUPPORTED_LANG_CODES } from "./languages.js";
 import { LingualSessionController } from "./fsm.js";
 import { hasActiveUI, safeClearWidget } from "./context.js";
 import { createCommandHandlers, createLingualArgumentCompleter } from "./commands.js";
+import { createLingualAutocompleteProvider, type AutocompleteProviderLike } from "./completions.js";
 import { createHudManager } from "./hud.js";
 import { createEditorRewriter, createInputDispatcher } from "./dispatcher.js";
+import { registerLingualConfigTool } from "./tool.js";
 
 export { extractRecentContextAnchor } from "./context.js";
 
@@ -62,6 +64,7 @@ export default function (pi: ExtensionAPI) {
   const hud = createHudManager(state, session);
   let polishTimer: NodeJS.Timeout | undefined;
   let lastContext: ExtensionContext | null = null;
+  let autocompleteRegistered = false;
 
   const clearPendingTimers = (): void => {
     if (polishTimer) {
@@ -102,6 +105,12 @@ export default function (pi: ExtensionAPI) {
     markConfigSynced();
 
     if (hasActiveUI(ctx)) {
+      if (!autocompleteRegistered && typeof ctx.ui.addAutocompleteProvider === "function") {
+        autocompleteRegistered = true;
+        ctx.ui.addAutocompleteProvider((current) =>
+          createLingualAutocompleteProvider(state, current as AutocompleteProviderLike) as never
+        );
+      }
       safeClearWidget(ctx);
       hud.updateFooter(ctx);
     }
@@ -117,20 +126,12 @@ export default function (pi: ExtensionAPI) {
     lastContext = null;
   });
 
+  registerLingualConfigTool(pi, { state, session, hud, getSettings, clearPendingTimers });
+
   pi.registerCommand("lingual", {
-    description: "Lingual mode picker and controls: /lingual [0|1|2|<mode>|mode|loadout|lang|model|reasoning|reply|status]",
+    description: "Lingual bilingual companion & rewriter (/lingual for hub, Tab for args, or ask agent via lingual_config)",
     handler: handlers.masterCommandHandler,
     getArgumentCompletions: createLingualArgumentCompleter(state),
-  });
-  pi.registerCommand("l", {
-    description: "Alias for /lingual",
-    handler: handlers.masterCommandHandler,
-    getArgumentCompletions: createLingualArgumentCompleter(state),
-  });
-  pi.registerCommand("lang", {
-    description: "Switch companion language pair (alias for /lingual lang): /lang <code> | <src> <target>",
-    handler: handlers.switchLangHandler,
-    getArgumentCompletions: createLingualArgumentCompleter(state, "lang"),
   });
 
   const rewriteEditor = createEditorRewriter({

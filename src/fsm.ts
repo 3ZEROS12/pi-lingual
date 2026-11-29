@@ -160,7 +160,7 @@ export class LingualSessionController {
   }
 
   /**
-   * Gets the most recent translation result for /last replay.
+   * Gets the most recent translation result for `/lingual last` replay.
    */
   public getLastResult(): LingualResult | null {
     return this.lastResult;

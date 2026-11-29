@@ -42,15 +42,17 @@ Apply presets with `/lingual loadout <id>`:
 | `yap` | concise tech post (`< 280` chars, no emoji) | clipboard |
 
 ```text
-/lingual                  # interactive mode picker (0 off, 1 companion, 2 direct, custom ids)
-/lingual lang ja en       # switch source/target pair (/lang es en alias; lang list)
-/lingual loadout spec     # activate preset
-/lingual model            # pick fast (default cheapest sibling), session, or explicit model
-/lingual reasoning low    # off (default) | minimal | low | medium | high
-/lingual reply on         # request agent replies in non-English sourceLang during rewrites
-/lingual mode ...         # new | edit | clone | add | rm | toggle | reset | list
-/lingual status | lock | unlock
+/lingual                  # hub picker (0 off, 1 companion, 2 direct, languages, loadouts, model, settings)
+/lingual lang             # 2-step language pair picker or Swap (/lingual lang ja en, swap, list)
+/lingual loadout          # preset picker or /lingual loadout spec|commit|oss|yap
+/lingual model            # pick fast (cheapest sibling), session, or explicit model
+/lingual reasoning        # picker or off (default) | minimal | low | medium | high
+/lingual reply            # picker or on | off | toggle
+/lingual mode             # mode manager (switch, new, edit, clone, toggle, rm, reset)
+/lingual default | status | lock | unlock
 ```
+
+Tip: Bare commands open interactive pickers, `Tab` completes inline arguments, or simply ask the agent in chat — `lingual_config` updates settings and custom modes live.
 
 Keys: `alt+c` copies the current/last card; `alt+r` rewrites the editor draft in place without sending (skips `/` or `!`, keeps draft if you kept typing, copies when targeting clipboard).
 
