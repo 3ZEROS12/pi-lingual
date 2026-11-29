@@ -1,6 +1,6 @@
 {
   "name": "pi-lingual",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Bilingual companion and prompt rewriter for Pi Coding Agent — companion HUD, direct technical translation, and custom mode presets.",
   "type": "module",
   "main": "dist/index.js",
