@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.2
+
+- **Single unambiguous `/lingual` command & Hub picker**: removed ambiguous `/l` and `/lang` aliases; bare `/lingual` now opens a hub combining quick mode switches (`0` Off, `1` Companion, `2` Direct, custom modes) with Language Pair, Preset Loadout, Translation Model, and Settings/Help submenus.
+- **Interactive bare subcommands & Tab completion fix**: `/lingual lang` (with 2-step Source/Target picker and 1-click Swap), `/lingual mode`, `/lingual loadout`, `/lingual reasoning`, `/lingual reply`, and `/lingual default` all open interactive `select` pickers when run bare; wrapped `ctx.ui.addAutocompleteProvider` so `Tab` (`options.force`) completes `/lingual` arguments instead of falling back to file paths, plus direct `lang <src>` -> `<src> <target>` pair completions and `"chinese"` alias normalization.
+- **Agent-era configuration tool (`lingual_config`)**: registered `lingual_config` (`status`, `set`, `loadout`, `upsert_mode`, `remove_mode`, `toggle_mode`, `reset_modes`, `list_options`) so Pi agents can inspect/configure `lingual.json`, language pairs, and custom modes live without touching `before_agent_start`.
+- **Module hygiene & tests**: extracted interactive pickers and mode commands into `src/pickers.ts`, `src/mode-commands.ts`, and `src/tool.ts` (`<= 391` LoC per file), expanding tests to 125/125 passing.
+
 ## 0.9.1
 
 - Both READMEs rewritten around the 0.9.0 surface instead of the retired capsule-era framing: the three jobs (live companion, prompt rewriting, writing modes), independent `sourceLang` / `targetLang` / `explainLang` with any ISO code, presets and their targets, the `alt+c` / `alt+r` keys with their edges, `fast` model selection, reasoning precedence, flat custom modes with `slots` and `flow: "custom"`, mode locking, cold-boot zero writes, and the 9-line / UAX #11 card geometry. No code changes.
