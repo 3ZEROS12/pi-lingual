@@ -11,6 +11,30 @@ import type {
   SlotResult,
   SlotRole,
 } from "./types.js";
+import {
+  getDefaultCompanionSlots,
+  getDefaultDirectSlots,
+  getDefaultFactoryModes,
+  getPresetLoadout,
+  listPresetLoadouts,
+  makeSlot,
+  MODE_DELIVERY_DEFAULTS,
+  PRESET_LOADOUTS,
+  VOCAB_INSTRUCTION,
+  type LoadoutDefinition,
+} from "./presets.js";
+
+export {
+  getDefaultCompanionSlots,
+  getDefaultDirectSlots,
+  getDefaultFactoryModes,
+  getPresetLoadout,
+  listPresetLoadouts,
+  MODE_DELIVERY_DEFAULTS,
+  PRESET_LOADOUTS,
+  type LoadoutDefinition,
+};
+
 export type HudVariant = "tree" | "preview" | "none";
 
 export interface ModeRuntime {
@@ -32,94 +56,17 @@ export interface ModeRuntime {
   raw: CustomModeConfig;
 }
 
-export interface LoadoutDefinition {
-  id: string;
-  name: string;
-  description: string;
-  loadout: (sourceLang?: string, explainLang?: string) => CustomModeConfig;
-}
-
-export const MODE_DELIVERY_DEFAULTS: Record<ModeDelivery, { flow: ModeFlow; action: ModeAction; hud: ModeHud; target: ModeTarget }> = {
-  hud: { flow: "translate", action: "pass-through", hud: "tree", target: "agent" },
-  editor: { flow: "rewrite", action: "transform", hud: "preview", target: "agent" },
-  clipboard: { flow: "rewrite", action: "transform", hud: "tree", target: "clipboard" },
-};
-
 const BLOCKED_KEYS: Record<string, boolean> = { ["__proto__"]: true, constructor: true, prototype: true };
 const DELIVERIES: Record<string, ModeDelivery> = { hud: "hud", editor: "editor", clipboard: "clipboard" };
 const REASONING_LEVELS: Record<string, ReasoningEffort> = { off: "off", minimal: "minimal", low: "low", medium: "medium", high: "high" };
 const SLOT_ROLES: Record<string, SlotRole> = { source: "source", rewrite: "rewrite", translation: "translation", vocab: "vocab", custom: "custom" };
-const VOCAB_INSTRUCTION = "Extract 2-3 high-value ${targetLang} technical expressions with concise ${explainLang} glosses.";
-const slot = (id: string, label: string, role: SlotRole, instruction: string): PromptSlotConfig =>
-  ({ id, label, role, instruction, enabled: true });
+const slot = makeSlot;
 const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim() ? value.trim() : undefined);
 const textList = (value: unknown): string[] | undefined => {
   if (!Array.isArray(value)) return undefined;
   const list = value.filter((v): v is string => typeof v === "string" && Boolean(v.trim())).map((v) => v.trim());
   return list.length > 0 ? list : undefined;
 };
-
-export function getDefaultCompanionSlots(_sourceLang = "en"): PromptSlotConfig[] {
-  return [
-    slot("source", "Source", "source", "Original user message."),
-    slot("spoken", "Spoken", "translation", "Natural, idiomatic spoken ${targetLang} for real-time team collaboration and peer discussions."),
-    slot("written", "Written", "translation", "Clear, precise written ${targetLang} for technical documentation, proposals, and reviews. Active and professional."),
-    slot("vocab", "Vocab", "vocab", "Extract 2-4 high-value ${targetLang} collocations or technical idioms with concise ${explainLang} glosses."),
-  ];
-}
-
-export function getDefaultDirectSlots(_sourceLang = "en"): PromptSlotConfig[] {
-  return [
-    slot("direct", "Spec", "rewrite", "Target Language: ${targetLang}. Rewrite the user's raw thought from ${sourceLang} into a high-signal engineering instruction for an AI coding agent. Open with an imperative verb, isolate the objective, preserve code tokens and file paths verbatim, and add explicit negative constraints when the user implies caution."),
-    slot("vocab", "Vocab", "vocab", VOCAB_INSTRUCTION),
-  ];
-}
-
-export function getDefaultFactoryModes(sourceLang = "en", _explainLang?: string): CustomModeConfig[] {
-  return [
-    { id: "companion", name: "Companion", description: "Pass-through with a bilingual tree: spoken, written, and vocab.", flow: "translate", action: "pass-through", hud: "tree", reasoning: "off", slots: getDefaultCompanionSlots(sourceLang), enabled: true },
-    { id: "direct", name: "Direct", description: "Transform the prompt into a clean technical instruction and dispatch it.", flow: "translate", action: "transform", hud: "preview", reasoning: "off", slots: getDefaultDirectSlots(sourceLang), enabled: true },
-  ];
-}
-
-const TARGET_PREFIX = "Target Language: ${targetLang}.";
-const PRESET_MODES: CustomModeConfig[] = [
-  { id: "spec", name: "Spec Compiler", description: "Brain-dump to structured engineering spec.", flow: "translate", action: "transform", hud: "preview", target: "agent", reasoning: "low",
-    killList: ["make it fast", "handle errors properly", "delve", "seamless", "robust"],
-    slots: [slot("spec", "Spec", "rewrite", `${TARGET_PREFIX} Restructure the user's raw thoughts from \${sourceLang} into a structured specification with explicit sections: Objective, Constraints, Edge Cases, and Do Not Touch modules. Never invent unmentioned features.`), slot("vocab", "Arch Terms", "vocab", "Extract 2-3 architectural term mappings with concise ${explainLang} glosses.")], enabled: true },
-  { id: "commit", name: "Commit Dehydrator", description: "Conventional commit messages from diff and intent.", flow: "translate", action: "transform", hud: "preview", target: "clipboard", reasoning: "off", contextAware: true,
-    killList: ["enhance", "robust", "seamless", "streamline", "comprehensive", "This PR aims to", "in summary"],
-    slots: [slot("commit", "Commit", "rewrite", `${TARGET_PREFIX} Produce strict Conventional Commits (e.g. 'fix(scope): ...'). The subject must be <= 72 characters and start with an imperative verb. The body states root cause and impact without filler.`), slot("vocab", "Git Verbs", "vocab", "Highlight the chosen imperative Git verb and its rationale in ${explainLang}.")], enabled: true },
-  { id: "oss", name: "OSS Peer Comms", description: "Peer-level open-source communication.", flow: "translate", action: "transform", hud: "tree", target: "clipboard", reasoning: "off",
-    killList: ["Sorry for my bad English", "Thank you so much for your kind review", "I would really appreciate it if", "delve"],
-    slots: [slot("peer_review", "Peer Comms", "rewrite", `${TARGET_PREFIX} Convert the user's critique from \${sourceLang} into objective, peer-level engineering communication. Drop self-deprecation and personal blame. Use natural maintainer idioms such as 'nit:', 'under contention', 'repro:'.`), slot("vocab", "Peer Idioms", "vocab", "Extract 1-2 diplomatic peer engineering expressions with ${explainLang} glosses.")], enabled: true },
-  { id: "yap", name: "Indie Shipper", description: "Dense developer post for X and HN.", flow: "translate", action: "transform", hud: "tree", target: "clipboard", reasoning: "off",
-    killList: ["Excited to announce", "Game-changer", "Revolutionize", "Unleash", "delve", "tapestry"],
-    slots: [slot("post", "Post", "rewrite", `${TARGET_PREFIX} Write a cold, high-density developer post under 280 characters: pain -> what was built -> concrete mechanism. No emoji spam, no marketing hype.`), slot("vocab", "Dev Slang", "vocab", "Extract 1-2 authentic developer phrasing alternatives with ${explainLang} glosses.")], enabled: true },
-];
-
-export const PRESET_LOADOUTS: Record<string, LoadoutDefinition> = Object.fromEntries(
-  PRESET_MODES.map((mode) => [mode.id, {
-    id: mode.id,
-    name: mode.name,
-    description: mode.description || "",
-    loadout: () => ({ ...mode, slots: mode.slots?.map((s) => ({ ...s })) }),
-  }])
-);
-
-export function getPresetLoadout(id: string, sourceLang = "en", explainLang?: string): CustomModeConfig | null {
-  const normId = (id || "").trim().toLowerCase();
-  if (normId === "companion" || normId === "direct") {
-    const factory = getDefaultFactoryModes(sourceLang, explainLang).find((m) => m.id === normId);
-    return factory ? { ...factory, enabled: true } : null;
-  }
-  const found = PRESET_LOADOUTS[normId];
-  return found ? found.loadout(sourceLang, explainLang) : null;
-}
-
-export function listPresetLoadouts(): LoadoutDefinition[] {
-  return Object.values(PRESET_LOADOUTS);
-}
 
 function withModeDefaults(mode: CustomModeConfig): CustomModeConfig {
   const { action, hud, target } = resolveDeliveryDefaults(mode);
