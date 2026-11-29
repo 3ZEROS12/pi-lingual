@@ -1,25 +1,27 @@
 # PI-LINGUAL AGENTS FIRMWARE
 
-## 1. Package Metadata & Paths
-- **Package**: `pi-lingual` | **Entry**: `dist/extension.js` (`src/extension.ts`)
-- **Config**: Single source of truth at `~/.pi/agent/lingual.json` (legacy `settings.json` is read-only migration fallback).
+## Package
+- Entry: `dist/extension.js` (`src/extension.ts`); core exports: `dist/core.js` (`src/core.ts`).
+- Config: `~/.pi/agent/lingual.json`, written only by commands or explicit edits.
 
-## 2. Package Invariants
-- **Language Surface Parity**: All supported codes (`zh, tw, ja, ko, en, es, fr, de, ru`) switchable via `/lang`; zero Chinese residue (`[\u4e00-\u9fa5]`) when `sourceLang !== "zh"`.
-- **Declarative Mode State Machine**: Runtime behavior derives from `modes: CustomModeConfig[]` (`flow`, `action`, `hud`, `target`, `killList`) in `lingual.json`; never hardcode mode logic.
-- **Three-Core Factory Defaults**: `[1] companion` (pass-through + tree HUD), `[2] direct` (transform + preview HUD), `[3] live-flow` (proofread + takeaway HUD), and `[0] off` (0 pixels/tokens).
-- **Dynamic Variable Interpolation & Linguistic Profiles**: Dynamic interpolation of `${sourceLang}`, `${targetLang}`, `${explainLang}`; inject decoupled language profiles (`en`, `zh`, `ja`).
-- **Anti-AI Buzzword Blacklist**: Automatically inject `DEFAULT_KILL_LIST` (`delve, tapestry, seamless, robust, enhance, streamline...`) across all compiler targets.
-- **Zero-Config Cold Boot**: Cold-start sniffs locale in-memory with zero prompts; 0 disk writes except delivery-gated `lastSeenVersion` after banner render.
-- **Super-Command `/lingual` & `/l`**: Parameterless opens mode picker; bare numerals resolve positionally within `1..activeModes.length`; target-language prompts auto-bypass at 0ms.
-- **3-Second Glanceability & Kinetic Budget**: HUD feedback cards render diff + native takeaway; layout strictly `<= 9` lines across all terminal widths.
-- **Concurrency Micro-Staggering & Adaptive Reasoning**: Stagger background companion calls by 80ms; reasoning defaults to `low` (~200ms latency), configurable per mode or via `/lingual reasoning`.
-- **Mode Lock Sovereignty (`/lingual lock`)**: Active mode is strictly user-sovereign; agents must never mutate `mode` or `activeModeId` in response to conversation requests.
-- **Delivery-Gated Release Banner**: One-time `aboveEditor` banner on `CURRENT_FEATURE_BANNER_VERSION` bump; sizes via `getBannerMaxCols() = columns - 2`; normalizes mode via `normalizeActiveModeId()`.
+## Product Surface
+- Two core modes plus off: `companion` (pass-through prompt + async bilingual HUD), `direct` (transform prompt, keep code and stack traces untouched), `off` (no widget, no calls).
+- Declarative custom modes via `CustomModeConfig` (`prompt`, `delivery`, `includeGitDiff`, `avoid`, `vocab`, `reasoning`, plus legacy `flow`, `action`, `hud`, `target`, `killList`), plus preset loadouts `spec`, `commit`, `oss`, `yap` through `/lingual loadout`.
+- Commands: `/lingual`, `/l`, `/lang`; mode picker accepts `1` (companion), `2` (direct), `0` (off) and any enabled mode id.
+- Shortcuts: `alt+c`, `alt+r`.
 
-## 3. Verification Commands
-- `npm test` (or `node ../.scripts/fleet.mjs test pi-lingual`)
-- `npm run build`
+## Runtime Invariants
+- UI chrome is English. Translation may target any language code, and no text rendered when `sourceLang !== "zh"` may contain Chinese characters (`[\u4e00-\u9fa5]`).
+- HUD renders through `ctx.ui.setWidget("lingual_hud", componentFactory, { placement: "aboveEditor" })` in the TUI, so theme and width changes repaint reactively; RPC sessions keep the static line-array path. Cards stay within 9 lines; width math uses Unicode UAX #11 visual cells, never closed box borders.
+- Companion mode never injects tokens into the conversation: the original prompt reaches the agent unchanged and the card is local.
+- Do not pass `temperature` when a `complete` callback drives a thinking model; omit sampling overrides there.
+- Tests isolate all config and state I/O inside temp directories; never touch the real `~/.pi/`.
+
+## Removed On Purpose
+No release banner, word lookup, daily journal, phrasebook, repo grounding, tuner skill, or `before_agent_start` prompt surgery. Do not reintroduce them.
+
+## Verification
 - `npm run typecheck`
-- `npm run e2e` (typechecks `tsconfig.e2e.json`, then runs `tests/e2e/*.e2e.ts`; every lane self-skips unless `PI_LINGUAL_E2E=1` and the `pi` CLI is on PATH, so a plain run costs nothing)
-- `node ../.scripts/fleet.mjs docs pi-lingual`
+- `npm test`
+- `npm run build`
+- `node ../../.scripts/fleet.mjs docs pi-lingual`

@@ -16,7 +16,7 @@ Integrating a real-time translation and language companion HUD into a terminal A
 
 ---
 
-## 2. Terminal Layout Engine (`src/layout.ts`)
+## 2. Terminal Layout Engine (`src/layout/card.ts` & `src/layout/width.ts`)
 
 Host terminal runtimes (such as Pi's widget manager) enforce strict height limits ($\le 10$ lines). Exceeding this boundary causes widget truncation or UI errors. `pi-lingual` implements a deterministic box model solver:
 
@@ -46,7 +46,7 @@ Typing speed often outpaces remote model round-trips. `pi-lingual` handles this 
 - **Monotonic Generation Tokens & AbortController**: Each new prompt increments an internal generation counter and aborts pending remote HTTP sockets from prior turns, eliminating ghost completions and wasted background tokens.
 - **Immediate Screen Clearing**: Cards clear instantly on prompt submission while the status indicator shifts to `polishing...`.
 - **Staggered Dispatch**: In background mode, companion analysis waits 80ms to yield network bandwidth to the primary agent's initial handshake.
-- **Constrained Reasoning**: Completions enforce low reasoning effort (`reasoning: "low"`), ensuring background turns complete in lightweight 200–300ms bursts.
+- **Reasoning Budget**: Translation defaults to `reasoning: "off"` so background turns stay cheap and low-latency. `/lingual reasoning` raises the effort to `minimal`, `low`, `medium`, or `high` when a rewrite needs more deliberation, and the `spec` preset ships at `low`.
 
 ---
 

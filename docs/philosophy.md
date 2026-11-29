@@ -45,7 +45,7 @@ Putting these two registers side by side right above your prompt lets you natura
 
 ## Tuning to Your Personal Baseline
 
-You can deeply customize the companion prompt using `/lingual agent`. I encourage everyone to reflect on what output style best matches their current level:
+You can deeply customize the companion prompt using `/lingual mode new` or `/lingual mode edit`. I encourage everyone to reflect on what output style best matches their current level:
 - **Granularity**: How detailed should phrase explanations be?
 - **Vocabulary Density**: Do you prefer 2 core idioms per prompt, or 4?
 - **Context**: Do you want more engineering nuance, or more conversational colloquialisms?

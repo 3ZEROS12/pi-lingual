@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 
 export const e2eEnabled = process.env.PI_LINGUAL_E2E === "1";
-export const e2eFullEnabled = process.env.PI_LINGUAL_E2E_FULL === "1";
 
 export function withSandbox<T>(fn: (home: string) => T): T {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "pi-lingual-e2e-"));

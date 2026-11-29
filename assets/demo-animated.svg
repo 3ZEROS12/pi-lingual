@@ -64,7 +64,7 @@
 
     <!-- Window Title -->
     <text x="440" y="38" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="500" fill="#859289" letter-spacing="0.3">
-      pi-lingual (v0.6.0) · Three-Core Developer Companion for Pi
+      pi-lingual (v0.9.0) · Bilingual Companion &amp; Prompt Rewriter for Pi
     </text>
   </g>
 
@@ -91,19 +91,19 @@
       </text>
     </g>
 
-    <!-- Animated Trifecta Left-Rail Tree Branch (HUD Card) -->
+    <!-- Animated Left-Rail Tree Branch (HUD Card) -->
     <g class="hud-card">
       <!-- Source Text Anchor -->
-      <text x="45" y="180">
+      <text x="45" y="188">
         <tspan fill="#7a8478">  · </tspan>
-        <tspan fill="#859289">[原文] </tspan>
+        <tspan fill="#859289">[Original] </tspan>
         <tspan fill="#d3c6aa">这个方案有点过度设计了，不如直接用标准库实现</tspan>
       </text>
 
       <!-- Spoken Register -->
-      <text x="45" y="206">
+      <text x="45" y="220">
         <tspan fill="#7a8478">  ┌ </tspan>
-        <tspan fill="#a7c080" font-weight="bold">[Spoken]   </tspan>
+        <tspan fill="#a7c080" font-weight="bold">[Spoken] </tspan>
         <tspan fill="#e5c07b">This feels a bit </tspan>
         <tspan fill="#e5c07b" text-decoration="underline">over-engineered</tspan>
         <tspan fill="#e5c07b">; we'd be much </tspan>
@@ -112,28 +112,20 @@
         <tspan fill="#e5c07b" text-decoration="underline">sticking with</tspan>
         <tspan fill="#e5c07b"> the standard library.</tspan>
       </text>
-      <text x="45" y="226">
-        <tspan fill="#7a8478">  │            </tspan>
-        <tspan fill="#859289">(感觉有点过度设计了，用标准库划算得多)</tspan>
-      </text>
 
       <!-- Written Register -->
-      <text x="45" y="254">
+      <text x="45" y="258">
         <tspan fill="#7a8478">  ├ </tspan>
-        <tspan fill="#7fbbb3" font-weight="bold">[Written]  </tspan>
+        <tspan fill="#7fbbb3" font-weight="bold">[Written] </tspan>
         <tspan fill="#83a598">The proposed approach introduces unnecessary complexity. </tspan>
         <tspan fill="#83a598" text-decoration="underline">Leveraging</tspan>
         <tspan fill="#83a598"> native standard library implementations is preferred.</tspan>
       </text>
-      <text x="45" y="274">
-        <tspan fill="#7a8478">  │            </tspan>
-        <tspan fill="#859289">(该方案引入了不必要的复杂度，建议优先采用原生标准库实现)</tspan>
-      </text>
 
       <!-- Vocab Collocations Stream -->
-      <text x="45" y="302">
+      <text x="45" y="296">
         <tspan fill="#7a8478">  └ </tspan>
-        <tspan fill="#dbbc7f" font-weight="bold">[Vocab]    </tspan>
+        <tspan fill="#dbbc7f" font-weight="bold">[Vocab] </tspan>
         <tspan fill="#d3c6aa">over-engineered </tspan><tspan fill="#7a8478">(过度工程化) </tspan>
         <tspan fill="#859289">· </tspan>
         <tspan fill="#d3c6aa">be better off </tspan><tspan fill="#7a8478">(更合适) </tspan>
@@ -162,12 +154,11 @@
     <line x1="20" y1="425" x2="860" y2="425" stroke="#2d353b" stroke-width="1" />
 
     <text x="40" y="449" font-size="11.5">
-      <tspan fill="#859289">[session-model]  [thinking: low]  [context: 12.4k / 4.2%]</tspan>
+      <tspan fill="#859289">[fast]  [thinking: off]  [context: 12.4k / 4.2%]</tspan>
     </text>
 
-    <text x="535" y="449" font-size="11.5" class="status-badge">
-      <tspan fill="#a7c080" font-weight="bold">zh ⇄ en · 4s · 纯伴学</tspan>
-      <tspan fill="#7a8478"> (输入 /lingual 切换模式)</tspan>
+    <text x="835" y="449" text-anchor="end" font-size="11.5" class="status-badge">
+      <tspan fill="#a7c080" font-weight="bold">zh ⇄ en · Companion</tspan>
     </text>
   </g>
 </svg>

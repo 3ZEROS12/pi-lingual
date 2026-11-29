@@ -5,7 +5,7 @@ import { translatePrompt } from "../dist/index.js";
 
 const require = createRequire(import.meta.url);
 const pkg = require("../package.json");
-const VERSION = pkg.version || "0.3.0";
+const VERSION = pkg.version || "0.9.0";
 
 async function main() {
   const args = process.argv.slice(2);

@@ -40,6 +40,33 @@ export const IMPERATIVE_VERBS: string[] = [
   "Reorganize",
   "Standardize",
   "Avoid",
+  "Restructure",
+  "Rework",
+  "Rewrite",
+  "Convert",
+  "Rename",
+  "Move",
+  "Delete",
+  "Ensure",
+  "Preserve",
+  "Introduce",
+  "Validate",
+  "Verify",
+  "Reduce",
+  "Limit",
+  "Expose",
+  "Document",
+  "Describe",
+  "Locate",
+  "Identify",
+  "Map",
+  "Record",
+  "Audit",
+  "Confirm",
+  "Run",
+  "Test",
+  "Review",
+  "Read",
 ];
 
 export const ACADEMIC_DOWNGRADE_LIST: string[] = [
@@ -62,7 +89,10 @@ export function assertNoKillListWords(text: string): void {
 }
 
 export function assertStartsImperative(text: string): void {
-  const clean = text.trim().replace(/^[`'"]+/, "");
+  const clean = text
+    .trim()
+    .replace(/^(?:[-*•>#]+|\d+[.)])\s+/, "")
+    .replace(/^[`'"]+/, "");
   const firstWord = (clean.split(/\s+/)[0] || "").replace(/[^a-zA-Z]/g, "");
   const matched = IMPERATIVE_VERBS.some(
     (v) => v.toLowerCase() === firstWord.toLowerCase()

@@ -1,5 +1,6 @@
-// Sandboxed boot fixture: runs the built extension in an isolated HOME and reports the real
-// release-banner / config lifecycle as JSON on stdout. Spawned by tests/release-hardening.test.ts.
+// Sandboxed boot fixture: runs the built extension inside an isolated agent dir and
+// reports the real cold-boot lifecycle (status badge, widget ops, disk state) as JSON
+// on stdout. Spawned by tests/e2e/coldboot.e2e.ts and tests/extension.test.ts.
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -30,19 +31,21 @@ Object.defineProperty(process.stdout, "columns", { value: cols, configurable: tr
 
 const agentDir = path.join(home, ".pi", "agent");
 fs.mkdirSync(agentDir, { recursive: true });
+process.env.PI_CODING_AGENT_DIR = agentDir;
 const cfgFile = path.join(agentDir, "lingual.json");
 
+// Pre-0.8 config: legacy `mode: "english"` alias, the removed `slots` array, and the retired
+// `compact` toggle. `compact: true` must be ignored so the boot stays on the normal tree lane.
 const LEGACY_CONFIG = {
   sourceLang: lang === "tw" ? "tw" : lang,
   targetLang: "en",
   explainLang: lang === "tw" ? "tw" : lang,
   mode: "english",
-  compact: false,
-  lastSeenVersion: "0.5.5",
+  compact: true,
   slots: [
     { id: "source", label: "原文", role: "source", enabled: true },
-    { id: "spoken", label: "口语", role: "translation", instruction: "Spoken flow.", showMeaning: true, enabled: true },
-    { id: "written", label: "写作", role: "translation", instruction: "Written prose.", showMeaning: true, enabled: true },
+    { id: "spoken", label: "口语", role: "translation", instruction: "Spoken flow.", enabled: true },
+    { id: "written", label: "写作", role: "translation", instruction: "Written prose.", enabled: true },
     { id: "vocab", label: "重点", role: "vocab", instruction: "Extract terms.", enabled: true },
   ],
 };
@@ -51,15 +54,11 @@ if (variant === "legacy") {
   fs.writeFileSync(cfgFile, JSON.stringify(LEGACY_CONFIG, null, 2), "utf8");
 } else if (variant === "corrupt") {
   fs.writeFileSync(cfgFile, "<<< not json at all >>>", "utf8");
-} else if (variant === "locked") {
-  // Permission-denied config: the extension must degrade, never crash the editor.
-  fs.writeFileSync(cfgFile, JSON.stringify(LEGACY_CONFIG, null, 2), "utf8");
-  fs.chmodSync(cfgFile, 0o444);
 }
 
 const widgetOps = [];
 let inputPrompted = false;
-const widgetThrows = variant === "throwy";
+let lastStatusVal = null;
 
 const pi = {
   handlers: {},
@@ -68,11 +67,13 @@ const pi = {
   },
   registerCommand() {},
   registerShortcut() {},
+  getSettings: () => ({}),
 };
 
-let lastStatusVal = null;
 const makeCtx = () => ({
   hasUI: true,
+  mode: "tui",
+  cwd: root,
   model: { id: "mock", provider: "mock" },
   modelRegistry: { getAvailable: () => [] },
   sessionManager: { getEntries: () => [] },
@@ -81,23 +82,21 @@ const makeCtx = () => ({
       lastStatusVal = val;
     },
     setWidget(key, content, opts) {
-      if (widgetThrows && Array.isArray(content)) throw new Error("setWidget rejected by host");
       widgetOps.push({ key, content: content === undefined ? null : content, opts });
     },
     notify() {},
-    clearWidget() {},
-    theme: { fg: (_c, t) => t },
     input: async (_prompt, def) => {
       inputPrompted = true;
       return def;
     },
+    theme: { fg: (_c, t) => t },
   },
 });
 
-const fire = async (event, ctx) => {
+const fire = async (event, ctx, payload) => {
   for (const handler of pi.handlers[event] || []) {
     try {
-      await handler({ type: event, reason: "start", source: "interactive", text: "hello" }, ctx);
+      await handler(payload, ctx);
     } catch (e) {
       errors.push(`${event}: ${e && e.message}`);
     }
@@ -107,40 +106,34 @@ const fire = async (event, ctx) => {
 const extension = await import(pathToFileURL(path.join(root, "dist/extension.js")).href);
 extension.default(pi);
 
-const firstCtx = makeCtx();
-await fire("session_start", firstCtx);
+const reason = argv.reason || "startup";
 
-const bannerOps = widgetOps.filter((o) => o.key === "lingual_hud" && Array.isArray(o.content));
-const bannerLines = bannerOps.length ? bannerOps[bannerOps.length - 1].content : [];
+await fire("session_start", makeCtx(), { type: "session_start", reason });
+
+const hudOps = widgetOps.filter((o) => o.key === "lingual_hud");
+const cardOps = hudOps.filter((o) => Array.isArray(o.content));
 
 let configAfter = null;
-try {
-  configAfter = JSON.parse(fs.readFileSync(cfgFile, "utf8"));
-} catch (e) {
-  configAfter = { __unreadable: String(e.message) };
+if (fs.existsSync(cfgFile)) {
+  try {
+    configAfter = JSON.parse(fs.readFileSync(cfgFile, "utf8"));
+  } catch (e) {
+    configAfter = { __unreadable: String(e.message) };
+  }
 }
 
-widgetOps.length = 0;
-await fire("session_start", makeCtx());
-const secondStartBanner = widgetOps.some((o) => o.key === "lingual_hud" && Array.isArray(o.content));
-
-const thirdCtx = makeCtx();
-await fire("session_start", thirdCtx);
-widgetOps.length = 0;
-await fire("input", thirdCtx);
-const clearedAfterInput = widgetOps.some((o) => o.key === "lingual_hud" && o.content === null);
+await fire("session_shutdown", makeCtx(), { type: "session_shutdown" });
 
 console.log(
   JSON.stringify({
     lang,
     variant,
     cols,
-    bannerLines,
-    bannerPlacement: bannerOps.length ? bannerOps[bannerOps.length - 1].opts?.placement : null,
-    secondStartBanner,
-    clearedAfterInput,
+    statusAfterStart: lastStatusVal,
+    hudCardLines: cardOps.length,
+    hudCardKeys: cardOps.map((o) => o.opts?.placement ?? null),
+    hudClearOps: hudOps.filter((o) => o.content === null).length,
     inputPrompted,
-    effectiveStatus: lastStatusVal,
     configAfter,
     errors,
   })

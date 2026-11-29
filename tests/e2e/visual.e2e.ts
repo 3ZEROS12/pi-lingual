@@ -3,27 +3,52 @@ import assert from "node:assert/strict";
 import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { e2eEnabled, isPiAvailable } from "./lib/driver.js";
-import { formatReleaseBannerLines } from "../../dist/index.js";
-import { getVisualWidth } from "../../dist/index.js";
+import { renderCardLayout } from "../../src/layout/card.js";
+import { getEffectiveMaxCols, getVisualWidth } from "../../src/layout/width.js";
+import type { HudLabels, LingualResult } from "../../src/types.js";
 
-test("L6: Real terminal visual layout & manual checklist", async (t) => {
+const LABELS: HudLabels = {
+  hudTitle: "zh ⇄ en",
+  spoken: "Spoken",
+  written: "Written",
+  vocab: "Vocab",
+  original: "Original",
+  loading: "Translating...",
+};
+
+const CARD: LingualResult = {
+  original: "这个分布式锁的续期逻辑写得太绕了，直接用看门狗机制重写算了",
+  spoken: "This distributed lock renewal logic is needlessly convoluted; rewrite it with a watchdog.",
+  written: "The distributed lock renewal path is overly convoluted. Rewrite it around a watchdog mechanism.",
+  vocab: "watchdog (看门狗) · renewal (续期) · convoluted (绕)",
+};
+
+test("L6: real terminal visual layout & manual checklist", async (t) => {
   // Check if tmux or headless PTY is available (macOS / Linux)
   const hasTmux = os.platform() !== "win32" && spawnSync("which", ["tmux"]).status === 0;
 
   if (!hasTmux) {
-    // Print manual visual QA checklist for Windows/environments without PTY
+    // Manual visual QA checklist for Windows/environments without PTY
     console.log("\n[L6 Manual Visual QA Checklist]:");
-    console.log("  1. 8-line three-core banner shows 0 '...' truncation at 80 cols across all 9 languages.");
-    console.log("  2. Companion 4-slot card aligns without border tears or CJK ghosting.");
-    console.log("  3. Off mode completely clears status bar badge (0 visual pixels).");
-    console.log("  4. 20-col and 30-col viewports clip gracefully without exceeding terminal width.\n");
+    console.log("  1. Companion tree card stays at <= 9 lines at 80 cols across all 9 languages.");
+    console.log("  2. Preview modes stay at <= 2 lines and keep their page tag inside the terminal width.");
+    console.log("  3. Off mode completely clears the status badge and the above-editor card.");
+    console.log("  4. Ultra-narrow viewports stay width-bounded without collapsing into a capsule.\n");
 
-    // Static geometry verification as fallback in L6
-    const lines = formatReleaseBannerLines("zh", 80);
-    assert.equal(lines.length, 8);
-    for (const line of lines) {
-      assert.ok(getVisualWidth(line) <= 78);
-      assert.ok(!line.endsWith("..."));
+    // Static geometry verification as the fallback lane.
+    for (const cols of [24, 40, 80]) {
+      const effective = getEffectiveMaxCols(cols);
+      const tree = renderCardLayout(CARD, LABELS, { maxCols: cols, maxLines: 9 });
+      assert.ok(tree.length <= 9, `tree card at ${cols} cols produced ${tree.length} lines`);
+      for (const line of tree) {
+        assert.ok(getVisualWidth(line) <= effective, `tree line overflow at ${cols} cols: ${line}`);
+      }
+
+      const preview = renderCardLayout(CARD, LABELS, { maxCols: cols, maxLines: 2, variant: "preview" });
+      assert.ok(preview.length <= 2, `preview card at ${cols} cols produced ${preview.length} lines`);
+      for (const line of preview) {
+        assert.ok(getVisualWidth(line) <= effective, `preview line overflow at ${cols} cols: ${line}`);
+      }
     }
     return;
   }

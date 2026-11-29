@@ -30,7 +30,7 @@ test("L5: Clipboard loadouts (commit dehydrator on Windows)", async (t) => {
   assert.equal(status, 0);
 
   const parsed = repairAndParseJsonObject(out) || {};
-  const commitMsg = parsed.commit_msg || parsed.commit || out;
+  const commitMsg = parsed.commit || out;
 
   // Set to Windows clipboard via PowerShell (pipe via stdin for multi-line immunity)
   spawnSync("powershell", ["-NoProfile", "-Command", "$input | Set-Clipboard"], {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0
+
+- **Pi 1.7.0 migration**: the HUD now hands `ctx.ui.setWidget("lingual_hud", componentFactory, { placement: "aboveEditor" })` a factory in the TUI, so theme changes and terminal resizes repaint reactively instead of freezing the first layout; RPC sessions keep the static line-array path. Widget teardown and stream cancellation share one lifecycle, so a stale turn cannot repaint over a newer one.
+- **`fast` model selection and reasoning controls**: translation defaults to `fast`, which keeps the active session provider and picks the cheapest lightweight chat model available (honoring `--models` scoping), running with `reasoning: "off"` for low latency. `/lingual model` opens an interactive picker and also pins `<provider/id>`, `fast`, or `session`; `/lingual reasoning <off|minimal|low|medium|high>` tunes effort per session, and the `spec` preset defaults to `low`.
+- **`alt+r` draft rewrite**: rewrites the current editor draft without sending it; a mode whose target is `clipboard` copies the result instead of overwriting the draft. Slash commands, shell-only drafts, and pure code are skipped, and a newer request supersedes an in-flight rewrite.
+- **`reply` guard for transform modes**: `/lingual reply [on|off|toggle]` appends a short native-language reply hint to rewrite and transform output when the source language is not English; `companion` still sends the prompt unmodified.
+- **Mode authoring and safety**: `/lingual mode new`, `edit`, and `clone` draft or modify mode JSON in Pi's editor, Tab completes command arguments, and `modeLocked` keeps a pinned mode from being displaced by picker selection or a config reload.
+- **Removals and alignment**: dropped the legacy capsule layout, decoupling `pi-tui` from `core`; removed double-click word lookup, the daily companion journal, the startup release banner, and the `lingual-tuner` skill. The dead `alt+.` / `alt+,` pagination shortcuts are gone. `lingual-mcp` now depends on `pi-lingual ^0.9.0` and documents the `direct` loadout in place of `live-flow`.
+
 ## 0.8.0
 
 - **Double-click word lookup (#2)**: select a word in the transcript and double-click to look up its native-language meaning. The Google dictionary path resolves without spending model tokens; when a definition is missing, the configured model transport takes over, and API failures fall back rather than surfacing an error. Badges use `Theme.fg` so Pi 1.5 theming applies.

@@ -15,33 +15,18 @@ export function getEffectiveMaxCols(requested?: number): number {
   const terminalCols =
     process.stdout?.columns ||
     (process.env.COLUMNS ? parseInt(process.env.COLUMNS, 10) : undefined);
-  if (typeof requested === "number") {
-    if (typeof terminalCols === "number" && terminalCols > 0) {
-      return Math.min(terminalCols, Math.max(10, requested));
-    }
-    return Math.max(25, requested);
-  }
-  const raw =
-    typeof terminalCols === "number" && terminalCols > 0
-      ? terminalCols - 8
-      : 120;
-  if (typeof terminalCols === "number" && terminalCols > 0) {
-    return Math.min(terminalCols, Math.max(10, raw));
-  }
-  return Math.max(25, raw);
+  const term = typeof terminalCols === "number" && terminalCols > 0 ? terminalCols : 0;
+  const target = typeof requested === "number" ? requested : term > 0 ? term - 8 : 120;
+  return term > 0 ? Math.min(term, Math.max(10, target)) : Math.max(25, target);
 }
 
-export function getBannerMaxCols(): number {
-  const terminalCols =
-    process.stdout?.columns ||
-    (process.env.COLUMNS ? parseInt(process.env.COLUMNS, 10) : undefined);
-  if (typeof terminalCols !== "number" || terminalCols <= 0) return 78;
-  return Math.min(terminalCols, Math.max(25, terminalCols - 2));
+function stripAnsi(str: string): string {
+  return str.replace(ANSI_ESCAPE_REGEX, "");
 }
 
 export function getVisualWidth(str: string): number {
   let width = 0;
-  const clean = str.replace(ANSI_ESCAPE_REGEX, "");
+  const clean = stripAnsi(str);
   let afterZWJ = false;
   for (const char of clean) {
     const code = char.codePointAt(0) || 0;
@@ -92,7 +77,7 @@ export function getVisualWidth(str: string): number {
 }
 
 function closingDelimitersFor(text: string): string {
-  const clean = text.replace(ANSI_ESCAPE_REGEX, "");
+  const clean = stripAnsi(text);
 
   const pairs: Record<string, string> = {
     "(": ")",
@@ -194,7 +179,7 @@ export function truncateVisual(str: string, maxVisualCols: number): string {
       i += charLen;
     }
 
-    const cleanTail = result.replace(ANSI_ESCAPE_REGEX, "");
+    const cleanTail = stripAnsi(result);
     if (/[a-zA-Z\u0400-\u04FF]$/.test(cleanTail) && lastSpaceRawIdx > 0) {
       if (lastSpaceVisWidth > limit * 0.45) {
         result = result.slice(0, lastSpaceRawIdx);

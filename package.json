@@ -1,7 +1,7 @@
 {
   "name": "pi-lingual",
-  "version": "0.8.0",
-  "description": "Bilingual developer companion & declarative Prompt Optimizer for Pi — Mode as Configuration, Dual-Core Golden Defaults, Zero-Residue First-Run Handshake, and S-Tier Prompt Architect.",
+  "version": "0.9.0",
+  "description": "Bilingual companion and prompt rewriter for Pi Coding Agent — companion HUD, direct technical translation, and custom mode presets.",
   "type": "module",
   "main": "dist/index.js",
   "module": "dist/index.js",
@@ -13,20 +13,17 @@
       "require": "./dist/index.cjs"
     },
     "./core": {
-      "types": "./dist/core/index.d.ts",
-      "import": "./dist/core/index.js",
-      "require": "./dist/core/index.cjs"
+      "types": "./dist/core.d.ts",
+      "import": "./dist/core.js",
+      "require": "./dist/core.cjs"
     }
   },
   "files": [
     "dist",
-    "src",
     "bin",
-    "skills",
     "assets/*.svg",
     "README.md",
     "README_zh.md",
-    "README_ja.md",
     "CHANGELOG.md",
     "LICENSE"
   ],
@@ -40,13 +37,10 @@
     "extensions": [
       "dist/extension.js"
     ],
-    "skills": [
-      "skills/lingual-tuner"
-    ],
     "image": "https://raw.githubusercontent.com/3ZEROS12/pi-lingual/main/assets/demo-animated-en.svg"
   },
   "scripts": {
-    "build": "tsup src/index.ts src/extension.ts src/core/index.ts --format esm,cjs --dts --clean --no-splitting",
+    "build": "tsup src/index.ts src/extension.ts src/core.ts --format esm,cjs --dts --clean --no-splitting --external @earendil-works/pi-coding-agent --external @earendil-works/pi-tui",
     "typecheck": "tsc --noEmit",
     "pretest": "npm run build",
     "test": "npx tsx --test --test-concurrency=1 tests/**/*.test.ts",
@@ -81,7 +75,7 @@
   },
   "homepage": "https://github.com/3ZEROS12/pi-lingual#readme",
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "latest",
+    "@earendil-works/pi-coding-agent": "^1.7.0",
     "@types/node": "^26.6.2",
     "tsup": "^8.5.1",
     "tsx": "^4.23.15",

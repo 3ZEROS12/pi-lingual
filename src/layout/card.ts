@@ -1,438 +1,348 @@
-import type { LingualResult, LingualI18nLabels, SlotConfig } from "../types.js";
-import {
-  getBannerMaxCols,
-  getEffectiveMaxCols,
-  getVisualWidth,
-  truncateVisual,
-  wrapVisualText,
-} from "./width.js";
-import {
-  formatSubRail,
-  formatTreeBranch,
-  formatVocabItemsAtomic,
-  wrapVocabItemsAtomic,
-} from "./tree.js";
+/**
+ * Tree / preview card rendering for the Lingual HUD.
+ *
+ * Every renderer is width-aware (UAX #11 cells), ANSI-safe, and clamps the
+ * card to a hard line budget so the `aboveEditor` widget never pushes the
+ * editor off screen.
+ */
 
-export function formatLoadingMessage(
-  rawMsg: string,
-  maxCols: number = getBannerMaxCols()
-): string {
-  if (maxCols <= 0) return "";
-  const clean = rawMsg.replace(/[\r\n\t]+/g, " ");
-  if (getVisualWidth(clean) <= maxCols) return clean;
-  return truncateVisual(clean, maxCols);
+import type { HudLabels, LingualResult, SlotConfig } from "../types.js";
+import type { HudVariant } from "../modes.js";
+import { getEffectiveMaxCols, getVisualWidth, truncateVisual, wrapVisualText } from "./width.js";
+
+export interface CardLayoutOptions {
+  maxCols?: number;
+  maxLines?: number;
+  variant?: HudVariant;
+  isLong?: boolean;
+  isStreaming?: boolean;
+  slots?: SlotConfig[];
+  pageTag?: string;
+  themeDecorators?: {
+    muted: (s: string) => string;
+    accent: (s: string) => string;
+    dim: (s: string) => string;
+  };
 }
 
 export interface ModePickerOption {
-  num: number | string;
+  index: number;
   id: string;
   name: string;
-  englishTag?: string;
+  description?: string;
+  active: boolean;
 }
 
-export function formatModePickerLines(
-  title: string,
-  hint: string,
-  pair: string,
-  options: ModePickerOption[],
-  selectedIndex: number,
-  maxCols = 78,
-  theme?: {
-    fg: (color: string, text: string) => string;
-    bold?: (text: string) => string;
+interface Decorators {
+  muted: (s: string) => string;
+  accent: (s: string) => string;
+  dim: (s: string) => string;
+}
+
+interface CardBranch {
+  id: string;
+  label: string;
+  role: string;
+  content: string;
+}
+
+const DEFAULT_LABELS: HudLabels = {
+  hudTitle: "lingual", spoken: "Spoken", written: "Written",
+  vocab: "Vocab", original: "Original", loading: "Loading",
+};
+
+function resolveDecorators(opts?: CardLayoutOptions): Decorators {
+  const d = opts?.themeDecorators;
+  return { muted: d?.muted || ((s: string) => s), accent: d?.accent || ((s: string) => s), dim: d?.dim || ((s: string) => s) };
+}
+
+export function extractVocabPhrases(vocab?: string): string[] {
+  if (!vocab || !vocab.trim()) return [];
+  const phrases: string[] = [];
+  for (const raw of vocab.split(/\s*(?:·|•|,)\s*/)) {
+    const clean = raw.replace(/\s*(?:\(.*?\)|（.*?）)\s*$/, "").trim();
+    if (clean.length >= 2 && !phrases.includes(clean)) phrases.push(clean);
   }
-): string[] {
-  const cols = Math.max(20, maxCols);
-  const color = (c: string, t: string): string => {
-    try {
-      return theme && typeof theme.fg === "function" ? theme.fg(c as any, t) : t;
-    } catch {
-      return t;
-    }
-  };
-  const bold = (t: string): string => {
-    try {
-      return theme && typeof theme.bold === "function" ? theme.bold(t) : t;
-    } catch {
-      return t;
-    }
-  };
+  return phrases.sort((a, b) => b.length - a.length);
+}
 
-  const lines: string[] = [];
-  const dividerLength = Math.max(10, Math.min(cols, 76));
-  const divider = "─".repeat(dividerLength);
-
-  lines.push(color("muted", divider));
-  const rawHeader = ` [lingual · ${pair}] ${title} (${hint})`;
-  lines.push(color("muted", truncateVisual(rawHeader, cols)));
-
-  const rawCapsules = options.map((opt) => {
-    const showTag =
-      opt.englishTag &&
-      opt.englishTag.toLowerCase() !== opt.name.toLowerCase();
-    const tag = showTag ? ` (${opt.englishTag})` : "";
-    return `[${opt.num}] ${opt.name}${tag}`;
+export function spotlightPhrases(text: string, phrases: string[]): string {
+  if (!text || phrases.length === 0) return text;
+  const sorted = [...new Set(phrases.filter(Boolean))].sort((a, b) => b.length - a.length);
+  if (sorted.length === 0) return text;
+  const alts = sorted.map((phrase) => {
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const start = /^[a-zA-Z0-9]/.test(phrase) ? "(?<=\\b|^)" : "";
+    const end = /[a-zA-Z0-9]$/.test(phrase) ? "(?=\\b|$)" : "";
+    return `${start}${escaped}${end}`;
   });
+  return text.replace(new RegExp(`(?:${alts.join("|")})`, "gi"), (m) => `\x1b[4m${m}\x1b[24m`);
+}
 
-  const maxRawWidth = Math.max(...rawCapsules.map((c) => getVisualWidth(c)), 15);
-  const colWidth = maxRawWidth + 6;
-  const canDoTwoCols = cols >= 65 && colWidth * 2 <= cols;
-
-  if (canDoTwoCols) {
-    for (let i = 0; i < options.length; i += 2) {
-      const opt2 = options[i + 1];
-      const isSel1 = i === selectedIndex;
-      const c1Text = rawCapsules[i];
-      const cursor1 = isSel1 ? color("accent", "▸") : " ";
-      const body1 = isSel1 ? color("accent", bold(c1Text)) : color("text", c1Text);
-      const cell1Visual = 4 + getVisualWidth(c1Text);
-      const pad1 = " ".repeat(Math.max(0, colWidth - cell1Visual));
-      let line = `  ${cursor1} ${body1}${pad1}`;
-
-      if (opt2) {
-        const isSel2 = i + 1 === selectedIndex;
-        const c2Text = rawCapsules[i + 1];
-        const cursor2 = isSel2 ? color("accent", "▸") : " ";
-        const body2 = isSel2 ? color("accent", bold(c2Text)) : color("text", c2Text);
-        line += `  ${cursor2} ${body2}`;
-      }
-
-      lines.push(getVisualWidth(line) > cols ? truncateVisual(line, cols) : line);
-    }
-  } else {
-    for (let i = 0; i < options.length; i++) {
-      const isSel = i === selectedIndex;
-      const cText = rawCapsules[i];
-      const cursor = isSel ? color("accent", "▸") : " ";
-      const body = isSel ? color("accent", bold(cText)) : color("text", cText);
-      const rawLine = `  ${cursor} ${body}`;
-      lines.push(getVisualWidth(rawLine) > cols ? truncateVisual(rawLine, cols) : rawLine);
+export function wrapVocabItemsAtomic(vocab: string, availW: number): string[] {
+  if (!vocab || !vocab.trim()) return [];
+  const items = vocab.split(/\s*(?:·|•)\s*/).map((s) => s.trim()).filter(Boolean);
+  if (items.length <= 1) return wrapVisualText(vocab, availW);
+  const lines: string[] = [];
+  let current = "";
+  for (const item of items) {
+    const itemW = getVisualWidth(item);
+    if (itemW > availW) {
+      if (current) lines.push(current);
+      current = "";
+      lines.push(truncateVisual(item, availW));
+    } else if (!current) current = item;
+    else if (getVisualWidth(current) + 3 + itemW <= availW) current += ` · ${item}`;
+    else {
+      lines.push(current);
+      current = item;
     }
   }
-
-  lines.push(color("muted", divider));
+  if (current) lines.push(current);
   return lines;
 }
 
-function getBranchRailChars(index: number, total: number, railOpen: boolean): { branchChar: string; contChar: string } {
-  const isFirst = index === 0;
-  const isLast = index === total - 1;
-  if (total === 1) {
-    return { branchChar: railOpen ? "├" : "└", contChar: railOpen ? "│" : " " };
+export function formatVocabItemsAtomic(vocab: string, availW: number, prefix = ""): string {
+  if (!vocab || !vocab.trim()) return prefix.trimEnd();
+  const items = vocab.split(/\s*(?:·|•)\s*/).map((s) => s.trim()).filter(Boolean);
+  const budget = Math.max(10, availW - getVisualWidth(prefix));
+  const kept: string[] = [];
+  let width = 0;
+  for (const item of items) {
+    const itemW = getVisualWidth(item);
+    const sepW = kept.length > 0 ? 3 : 0;
+    if (width + sepW + itemW <= budget) {
+      kept.push(item);
+      width += sepW + itemW;
+    } else if (kept.length === 0) return prefix + truncateVisual(item, budget);
+    else return width + 5 <= budget ? `${prefix}${kept.join(" · ")} · ...` : prefix + kept.join(" · ");
   }
-  if (isFirst) {
-    return { branchChar: "┌", contChar: "│" };
+  return prefix + kept.join(" · ");
+}
+
+function collectBranches(result: LingualResult, labels: HudLabels, slots?: SlotConfig[]): CardBranch[] {
+  const branches: CardBranch[] = [];
+  const enabled = (slots || []).filter((s) => s.enabled !== false && s.role !== "source");
+  if (enabled.length > 0) {
+    for (const slot of enabled) {
+      const match = result.slots?.find((s) => s.id === slot.id);
+      const fallback =
+        slot.id === "spoken"
+          ? result.spoken
+          : slot.id === "written"
+            ? result.written
+            : slot.id === "vocab" || slot.role === "vocab"
+              ? result.vocab
+              : undefined;
+      const content = (match?.content || fallback || "").trim();
+      if (content) branches.push({ id: slot.id, label: slot.label, role: slot.role || "translation", content });
+    }
+    return branches;
   }
-  if (isLast) {
-    return { branchChar: railOpen ? "├" : "└", contChar: railOpen ? "│" : " " };
+  const spoken = (result.spoken || "").trim();
+  const written = (result.written || "").trim();
+  const vocab = (result.vocab || "").trim();
+  if (spoken) branches.push({ id: "spoken", label: labels.spoken, role: "translation", content: spoken });
+  if (written) branches.push({ id: "written", label: labels.written, role: "translation", content: written });
+  if (vocab) branches.push({ id: "vocab", label: labels.vocab, role: "vocab", content: vocab });
+  return branches;
+}
+
+function railChars(index: number, total: number, railOpen: boolean): { branch: string; cont: string } {
+  if (total <= 1) return { branch: railOpen ? "├" : "└", cont: railOpen ? "│" : " " };
+  if (index === 0) return { branch: "┌", cont: "│" };
+  if (index === total - 1) return { branch: railOpen ? "├" : "└", cont: railOpen ? "│" : " " };
+  return { branch: "├", cont: "│" };
+}
+
+function renderBranchLines(
+  branch: CardBranch,
+  index: number,
+  total: number,
+  railOpen: boolean,
+  maxCols: number,
+  dec: Decorators
+): string[] {
+  const { branch: branchChar, cont: contChar } = railChars(index, total, railOpen);
+  const isVocab = branch.role === "vocab";
+  const body = isVocab ? dec.dim : (s: string) => s;
+  const rawPrefix = `  ${branchChar} [${branch.label}] `;
+  const prefixW = getVisualWidth(rawPrefix);
+  const rawCont = `  ${contChar}${" ".repeat(Math.max(1, prefixW - 3))}`;
+
+  if (isVocab && /(?:·|•)/.test(branch.content)) {
+    const wrapped = wrapVocabItemsAtomic(branch.content, Math.max(25, maxCols - prefixW));
+    if (wrapped.length > 0) {
+      return wrapped.map((line, idx) =>
+        idx === 0
+          ? dec.muted(`  ${branchChar} `) + dec.dim(`[${branch.label}] `) + body(line)
+          : dec.muted(rawCont) + body(line)
+      );
+    }
   }
-  return { branchChar: "├", contChar: "│" };
+
+  const lines = wrapVisualText(branch.content, Math.max(20, maxCols - prefixW));
+  if (lines.length === 0) {
+    return [dec.muted(`  ${branchChar} `) + dec.accent(`[${branch.label}]`)];
+  }
+  return lines.map((line, idx) =>
+    idx === 0
+      ? dec.muted(`  ${branchChar} `) + dec.accent(`[${branch.label}] `) + body(line)
+      : dec.muted(rawCont) + body(line)
+  );
+}
+
+function formatSourceLines(
+  result: LingualResult,
+  labels: HudLabels,
+  maxCols: number,
+  dec: Decorators,
+  pageTag: string
+): string[] {
+  const source = (result.original || "").replace(/\s*\r?\n\s*/g, " ↵ ").trim();
+  if (!source) return [];
+  const label = labels.original || "Original";
+  const prefixW = getVisualWidth(`  · [${label}] `);
+  const avail = Math.max(20, maxCols - prefixW - getVisualWidth(pageTag));
+  const wrapped = wrapVisualText(source, avail);
+  return wrapped.map((line, idx) => {
+    const tag = idx === wrapped.length - 1 ? pageTag : "";
+    return idx === 0
+      ? dec.muted("  · [") + dec.dim(label) + dec.muted("] ") + line + tag
+      : " ".repeat(prefixW) + dec.dim(line) + tag;
+  });
 }
 
 export function renderCardLayout(
-  card: LingualResult,
-  labels: LingualI18nLabels,
-  options: {
-    maxCols?: number;
-    maxLines?: number;
-    isCompact?: boolean;
-    isStreaming?: boolean;
-    variant?: "tree" | "preview" | "takeaway" | "none";
-    isLong?: boolean;
-    slots?: SlotConfig[];
-    pageTag?: string;
-    themeDecorators?: {
-      muted: (s: string) => string;
-      accent: (s: string) => string;
-      dim: (s: string) => string;
-    };
-  } = {}
+  result: LingualResult,
+  labels: HudLabels,
+  opts: CardLayoutOptions = {}
 ): string[] {
-  const maxCols = getEffectiveMaxCols(options.maxCols);
-  const maxLines = options.maxLines || 9;
-  const isCompact = Boolean(options.isCompact);
-  const railOpen = options.isStreaming === true;
-  const pageTag = options.pageTag || "";
-
-  const decMuted = options.themeDecorators?.muted || ((s) => s);
-  const decAccent = options.themeDecorators?.accent || ((s) => s);
-  const decDim = options.themeDecorators?.dim || ((s) => s);
-
-  let effectiveSlots: SlotConfig[];
-  if (options.slots && options.slots.length > 0) {
-    effectiveSlots = options.slots.filter((s) => s.enabled);
-  } else {
-    effectiveSlots = [
-      { id: "source", label: labels.sourceLabel || "Source", role: "source", enabled: true },
-      { id: "spoken", label: labels.slot1Label || "Spoken", role: "translation", enabled: true, showMeaning: true },
-      ...(card.written
-        ? [{ id: "written", label: labels.slot2Label || "Written", role: "translation", enabled: true, showMeaning: true } as SlotConfig]
-        : []),
-      ...(card.vocab ? [{ id: "vocab", label: labels.vocabLabel || "Vocab", role: "vocab", enabled: true } as SlotConfig] : []),
-    ];
-  }
-
-  const resolveSlotContent = (slot: SlotConfig): { content: string; meaning?: string } => {
-    if (slot.role === "source") return { content: card.sourceText || "" };
-    if (card.slotOutputs && Object.hasOwn(card.slotOutputs, slot.id)) {
-      const out = card.slotOutputs[slot.id];
-      return { content: out.content || "", meaning: out.meaning };
-    }
-    if (card.slots) {
-      const match = card.slots.find((s) => s.id === slot.id);
-      if (match) return { content: match.content || "", meaning: match.meaning };
-    }
-    if (slot.id === "spoken" || ((slot.role === "translation" || slot.role === "custom") && !card.slotOutputs)) {
-      if (slot.id === "written") return { content: card.written || "", meaning: card.writtenMeaning };
-      return { content: card.spoken || "", meaning: card.spokenMeaning };
-    }
-    if (slot.id === "written") return { content: card.written || "", meaning: card.writtenMeaning };
-    if (slot.id === "vocab" || slot.role === "vocab") return { content: card.vocab || "" };
-    return { content: "" };
-  };
-
-  interface RenderBranch {
-    id: string;
-    label: string;
-    role: string;
-    content: string;
-    meaning?: string;
-  }
-
-  const contentBranches: RenderBranch[] = [];
-  for (const slot of effectiveSlots) {
-    if (slot.role === "source") continue;
-    const { content, meaning } = resolveSlotContent(slot);
-    if (content && content.trim()) {
-      contentBranches.push({
-        id: slot.id,
-        label: slot.label,
-        role: slot.role || "translation",
-        content: content.trim(),
-        meaning: slot.showMeaning !== false && meaning && meaning.trim() ? meaning.trim() : undefined,
-      });
-    }
-  }
-
-  const variant = options.variant || "tree";
+  const maxCols = typeof opts.maxCols === "number" ? Math.max(1, Math.floor(opts.maxCols)) : getEffectiveMaxCols();
+  const maxLines = Math.max(1, opts.maxLines ?? 9);
+  const variant: HudVariant = opts.variant ?? "tree";
   if (variant === "none") return [];
+  const dec = resolveDecorators(opts);
+  const pageTag = opts.pageTag || "";
+  const branches = collectBranches(result, labels, opts.slots);
+
+  if (maxCols < 30) {
+    const budget = variant === "preview" ? 2 : maxLines;
+    const source = (result.original || "").replace(/\s*\r?\n\s*/g, " ").trim();
+    const narrow: string[] = [];
+    if (source && variant !== "preview") narrow.push(truncateVisual(source, maxCols));
+    for (const branch of branches) {
+      if (narrow.length >= budget) break;
+      const content = branch.content.replace(/\s*\r?\n\s*/g, " ").trim();
+      narrow.push(truncateVisual(`${branch.label}: ${content}`, maxCols));
+    }
+    if (narrow.length === 0 && source) narrow.push(truncateVisual(source, maxCols));
+    return narrow.slice(0, budget).map((line) => dec.muted(line));
+  }
 
   if (variant === "preview") {
-    const primary = contentBranches.find((b) => b.role !== "vocab");
-    const takeaway = contentBranches.find((b) => b.role === "vocab");
-    if (!primary && !takeaway) return [];
-
-    const previewLines: string[] = [];
-    const pageTagW = pageTag ? getVisualWidth(pageTag) : 0;
+    const primary = branches.find((b) => b.role !== "vocab");
+    const vocab = branches.find((b) => b.role === "vocab");
+    if (!primary && !vocab) return [];
+    const lines: string[] = [];
     if (primary) {
-      const prefixRaw = `⚡ [${primary.label}] `;
-      const prefixW = getVisualWidth(prefixRaw);
-      const body = truncateVisual(primary.content, Math.max(8, maxCols - prefixW - pageTagW));
-      previewLines.push(decAccent(`⚡ [${primary.label}] `) + body + pageTag);
+      const prefix = `⚡ [${primary.label}] `;
+      const budget = Math.max(8, maxCols - getVisualWidth(prefix) - getVisualWidth(pageTag));
+      lines.push(dec.accent(prefix) + truncateVisual(primary.content, budget) + pageTag);
     }
-    if (takeaway) {
+    if (vocab) {
       const prefix = "   ↳ ";
-      const atomic = formatVocabItemsAtomic(takeaway.content, prefix, maxCols);
-      const body = atomic.startsWith(prefix) ? atomic.slice(prefix.length) : atomic;
-      previewLines.push(decMuted(prefix) + decDim(body));
+      lines.push(dec.muted(prefix) + dec.dim(formatVocabItemsAtomic(vocab.content, maxCols, prefix).slice(prefix.length)));
     }
-    return previewLines.slice(0, 2);
+    return lines.slice(0, 2);
   }
 
-  const longTakeaway =
-    variant === "takeaway" &&
-    options.isLong === true &&
-    contentBranches.some((b) => b.role === "vocab");
-  const suppressSource = longTakeaway;
-  if (longTakeaway) {
-    const diffs = contentBranches.filter((b) => b.role === "vocab");
-    contentBranches.length = 0;
-    contentBranches.push(...diffs);
-  }
-
-  if (isCompact || maxCols < 35) {
-    const tagWidth = getVisualWidth(pageTag);
-    const targetCols =
-      typeof options.maxCols === "number" && options.maxCols > 0
-        ? Math.min(options.maxCols, maxCols)
-        : maxCols;
-    const availCols = Math.max(10, targetCols - tagWidth);
-    if (contentBranches.length === 0) {
-      return [truncateVisual(`⇄ [${labels.hudTitle}] ${card.sourceText}`, availCols) + pageTag];
-    }
-    const prefix = `⇄ [${labels.hudTitle}] `;
-    const prefixW = getVisualWidth(prefix);
-    const sepW = (contentBranches.length - 1) * 3;
-    const perBranchBudget = Math.max(6, Math.floor((availCols - prefixW - sepW) / contentBranches.length));
-    const parts = contentBranches.map((b) => {
-      const shortLabel = b.label.slice(0, 4);
-      return truncateVisual(`${shortLabel}: ${b.content}`, perBranchBudget);
-    });
-    return [truncateVisual(prefix + parts.join(" · "), availCols) + pageTag];
-  }
-
-  const sourceSlot = effectiveSlots.find((s) => s.role === "source");
-  let sourceLines: string[] = [];
-
-  if (!suppressSource && sourceSlot && card.sourceText && card.sourceText.trim()) {
-    const sourceLabel = sourceSlot.label || labels.sourceLabel || "Source";
-    const prefixRaw = `  · [${sourceLabel}] `;
-    const prefixW = getVisualWidth(prefixRaw);
-    const pageTagW = pageTag ? getVisualWidth(pageTag) : 0;
-    const availLine1W = Math.max(20, maxCols - prefixW - pageTagW);
-    const cleanSource = card.sourceText.replace(/\r?\n+/g, " ").trim();
-
-    if (getVisualWidth(cleanSource) <= availLine1W) {
-      sourceLines = [decMuted("  · ") + decMuted("[") + decDim(sourceLabel) + decMuted("] ") + cleanSource + pageTag];
-    } else {
-      const wrapped = wrapVisualText(cleanSource, Math.max(20, maxCols - prefixW));
-      sourceLines = wrapped.map((wLine, idx) => {
-        const isLast = idx === wrapped.length - 1;
-        const tagSuffix = isLast ? pageTag : "";
-        if (idx === 0) {
-          return decMuted("  · ") + decMuted("[") + decDim(sourceLabel) + decMuted("] ") + wLine + tagSuffix;
-        }
-        return " ".repeat(prefixW) + decDim(wLine) + tagSuffix;
-      });
-    }
-  }
-
+  const sourceLines = formatSourceLines(result, labels, maxCols, dec, pageTag);
+  const railOpen = opts.isStreaming === true;
   let lines: string[] = [...sourceLines];
-  const numBranches = contentBranches.length;
-
-  const renderBranch = (branch: RenderBranch, index: number, text: string): string[] => {
-    const { branchChar, contChar } = getBranchRailChars(index, numBranches, railOpen);
-    const isVocab = branch.role === "vocab";
-    if (isVocab && /(?:·|•)/.test(text)) {
-      const rawPrefix = `  ${branchChar} [${branch.label}] `;
-      const prefixW = getVisualWidth(rawPrefix);
-      const rawCont = `  ${contChar}${" ".repeat(Math.max(1, prefixW - 3))}`;
-      const availW = Math.max(25, maxCols - prefixW);
-      const wrapped = wrapVocabItemsAtomic(text, availW);
-      if (wrapped.length > 0) {
-        return wrapped.map((line, idx) =>
-          idx === 0
-            ? decMuted(`  ${branchChar} `) + decMuted(`[${branch.label}] `) + decDim(line)
-            : decMuted(rawCont) + decDim(line)
-        );
-      }
-    }
-    return formatTreeBranch(
-      branchChar,
-      contChar,
-      branch.label,
-      text,
-      decMuted,
-      isVocab ? decMuted : decAccent,
-      decMuted,
-      isVocab ? decDim : (s: string) => s,
-      maxCols
-    );
-  };
-
-  for (let i = 0; i < numBranches; i++) {
-    const branch = contentBranches[i];
-    const { contChar } = getBranchRailChars(i, numBranches, railOpen);
-    lines.push(...renderBranch(branch, i, branch.content));
-    if (branch.meaning) {
-      lines.push(...formatSubRail(contChar, branch.meaning, "↳", decMuted, decDim, maxCols));
-    }
+  for (let i = 0; i < branches.length; i++) {
+    lines.push(...renderBranchLines(branches[i], i, branches.length, railOpen, maxCols, dec));
+  }
+  if (lines.length <= maxLines) {
+    return lines.map((l) => (getVisualWidth(l) > maxCols ? truncateVisual(l, maxCols) : l));
   }
 
-  if (lines.length > maxLines) {
-    const totalBranchLines = contentBranches.reduce((acc, b) => {
-      const len = wrapVisualText(b.content, Math.max(25, maxCols - 14)).length;
-      return acc + Math.max(1, len);
-    }, 0);
-    const maxSourceRows = totalBranchLines >= maxLines - 2 || numBranches >= maxLines - 2 ? 1 : 2;
-    let clampedSourceLines = sourceLines;
-    if (sourceLines.length > maxSourceRows) {
-      clampedSourceLines =
-        maxSourceRows === 1
-          ? [truncateVisual(sourceLines[0] + "...", maxCols)]
-          : [sourceLines[0], truncateVisual(sourceLines[1] + "...", maxCols)];
-    }
+  const sourceBudget = maxLines >= 5 && branches.length < maxLines - 1 ? Math.min(sourceLines.length, 2) : 1;
+  const clampedSource = sourceLines.slice(0, sourceBudget);
+  if (sourceLines.length > sourceBudget && clampedSource.length > 0) {
+    clampedSource[clampedSource.length - 1] = truncateVisual(clampedSource[clampedSource.length - 1] + "...", maxCols);
+  }
 
-    const inlineLines: string[] = [...clampedSourceLines];
-    for (let i = 0; i < numBranches; i++) {
-      const branch = contentBranches[i];
-      const inlineText = branch.meaning ? `${branch.content} (${branch.meaning})` : branch.content;
-      inlineLines.push(...renderBranch(branch, i, inlineText));
-    }
-
-    if (inlineLines.length <= maxLines) {
-      lines = inlineLines;
+  const clamped: string[] = [...clampedSource];
+  let remaining = Math.max(1, maxLines - clampedSource.length);
+  for (let i = 0; i < branches.length; i++) {
+    const rendered = renderBranchLines(branches[i], i, branches.length, railOpen, maxCols, dec);
+    const budget = Math.max(1, Math.min(rendered.length, remaining - (branches.length - 1 - i)));
+    if (rendered.length <= budget) {
+      clamped.push(...rendered);
+      remaining -= rendered.length;
     } else {
-      const pureLines: string[] = [...clampedSourceLines];
-      for (let i = 0; i < numBranches; i++) {
-        pureLines.push(...renderBranch(contentBranches[i], i, contentBranches[i].content));
-      }
-
-      if (pureLines.length <= maxLines) {
-        lines = pureLines;
-      } else {
-        const availForBranches = Math.max(1, maxLines - clampedSourceLines.length);
-        let remainingBudget = availForBranches;
-        const clampedBranchLines: string[] = [...clampedSourceLines];
-
-        for (let i = 0; i < numBranches; i++) {
-          const branch = contentBranches[i];
-          const { branchChar } = getBranchRailChars(i, numBranches, railOpen);
-          const isVocab = branch.role === "vocab";
-          const branchRendered = renderBranch(branch, i, branch.content);
-
-          let branchBudget: number;
-          if (isVocab) {
-            branchBudget = Math.max(1, Math.min(branchRendered.length, Math.min(2, remainingBudget)));
-          } else {
-            const branchesLeftAfterThis = numBranches - 1 - i;
-            const maxPossible = Math.max(1, remainingBudget - branchesLeftAfterThis);
-            branchBudget = Math.min(maxPossible, Math.min(branchRendered.length, 4));
-          }
-
-          if (branchRendered.length <= branchBudget) {
-            clampedBranchLines.push(...branchRendered);
-            remainingBudget -= branchRendered.length;
-          } else if (isVocab) {
-            const prefix = decMuted(`  ${branchChar} `) + decMuted("[") + decMuted(branch.label) + decMuted("] ");
-            clampedBranchLines.push(formatVocabItemsAtomic(branch.content, prefix, maxCols));
-            remainingBudget -= 1;
-          } else {
-            let preservedCompleteSentences: string[] | null = null;
-            if (/[.!?。！？]\s+/.test(branch.content)) {
-              const sentenceList = branch.content.trim().split(/(?<=[.!?。！？])\s+/);
-              const candidates: string[] = [];
-              if (sentenceList.length >= 3) candidates.push(sentenceList.slice(0, 2).join(" "));
-              if (sentenceList.length >= 1) candidates.push(sentenceList[0]);
-              for (const candidateText of candidates) {
-                if (candidateText.length >= 35) {
-                  const renderedCand = renderBranch(branch, i, candidateText);
-                  if (renderedCand.length <= branchBudget) {
-                    preservedCompleteSentences = renderedCand;
-                    break;
-                  }
-                }
-              }
-            }
-
-            if (preservedCompleteSentences) {
-              clampedBranchLines.push(...preservedCompleteSentences);
-              remainingBudget -= preservedCompleteSentences.length;
-            } else {
-              const sliced = branchRendered.slice(0, branchBudget);
-              const lastIdx = sliced.length - 1;
-              const cleanLastLine = sliced[lastIdx].replace(/[,'"—\-:;]+\s*$/, "");
-              sliced[lastIdx] = truncateVisual(cleanLastLine + "...", maxCols);
-              clampedBranchLines.push(...sliced);
-              remainingBudget -= sliced.length;
-            }
-          }
-        }
-        lines = clampedBranchLines.slice(0, maxLines);
-      }
+      const sliced = rendered.slice(0, budget);
+      const last = sliced.length - 1;
+      sliced[last] = truncateVisual(sliced[last].replace(/[,'"—\-:;]+\s*$/, "") + "...", maxCols);
+      clamped.push(...sliced);
+      remaining -= sliced.length;
     }
   }
+  return clamped.slice(0, maxLines).map((l) => (getVisualWidth(l) > maxCols ? truncateVisual(l, maxCols) : l));
+}
 
-  if (lines.length > maxLines) lines = lines.slice(0, maxLines);
-  return lines.map((line) => (getVisualWidth(line) > maxCols ? truncateVisual(line, maxCols) : line));
+export function formatTerminalAnnotation(
+  result: LingualResult,
+  labels: HudLabels = DEFAULT_LABELS,
+  maxCols: number = getEffectiveMaxCols()
+): string {
+  const dec = resolveDecorators();
+  const source = (result.original || "").replace(/\s*\r?\n\s*/g, " ").trim();
+  const spoken = (result.spoken || "").trim();
+  const written = (result.written || "").trim();
+  const vocab = (result.vocab || "").trim();
+  const phrases = extractVocabPhrases(vocab);
+  const branches: CardBranch[] = [];
+  if (spoken) {
+    branches.push({ id: "spoken", label: labels.spoken, role: "translation", content: phrases.length ? spotlightPhrases(spoken, phrases) : spoken });
+  }
+  if (written) {
+    branches.push({ id: "written", label: labels.written, role: "translation", content: phrases.length ? spotlightPhrases(written, phrases) : written });
+  }
+  if (vocab) branches.push({ id: "vocab", label: labels.vocab, role: "vocab", content: vocab });
+
+  const lines: string[] = [];
+  if (source) lines.push(truncateVisual(`  · [${labels.original}] ${source}`, maxCols));
+  for (let i = 0; i < branches.length; i++) {
+    lines.push(...renderBranchLines(branches[i], i, branches.length, false, maxCols, dec));
+  }
+  return lines.join("\n");
+}
+
+export function formatLoadingMessage(
+  text: string,
+  label?: string,
+  maxCols: number = getEffectiveMaxCols()
+): string {
+  if (maxCols <= 0) return "";
+  const clean = text.replace(/[\r\n\t]+/g, " ").trim();
+  const full = label ? `  ⋯ [${label}] ${clean}` : clean;
+  return getVisualWidth(full) <= maxCols ? full : truncateVisual(full, maxCols);
+}
+
+export function formatModePickerLines(
+  options: ModePickerOption[],
+  currentPair: string,
+  maxCols = 78
+): string[] {
+  const cols = Math.max(20, maxCols);
+  const divider = "─".repeat(Math.max(10, Math.min(cols, 76)));
+  const lines = [divider, truncateVisual(` [lingual · ${currentPair}]`, cols)];
+  for (const opt of options) {
+    const tag = opt.id !== String(opt.index) ? ` (${opt.id})` : "";
+    lines.push(truncateVisual(`  ${opt.active ? "▸" : " "} [${opt.index}] ${opt.name}${tag}`, cols));
+  }
+  lines.push(divider);
+  return lines;
 }
