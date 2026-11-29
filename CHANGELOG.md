@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1
+
+- Both READMEs rewritten around the 0.9.0 surface instead of the retired capsule-era framing: the three jobs (live companion, prompt rewriting, writing modes), independent `sourceLang` / `targetLang` / `explainLang` with any ISO code, presets and their targets, the `alt+c` / `alt+r` keys with their edges, `fast` model selection, reasoning precedence, flat custom modes with `slots` and `flow: "custom"`, mode locking, cold-boot zero writes, and the 9-line / UAX #11 card geometry. No code changes.
+
 ## 0.9.0
 
 - **Pi 1.7.0 migration**: the HUD now hands `ctx.ui.setWidget("lingual_hud", componentFactory, { placement: "aboveEditor" })` a factory in the TUI, so theme changes and terminal resizes repaint reactively instead of freezing the first layout; RPC sessions keep the static line-array path. Widget teardown and stream cancellation share one lifecycle, so a stale turn cannot repaint over a newer one.
