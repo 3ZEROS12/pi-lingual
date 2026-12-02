@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.3
+
+- **Host peer dependencies & 67% smaller package bundle**: declared `@earendil-works/pi-coding-agent`, `@earendil-works/pi-tui`, and `@sinclair/typebox` in `peerDependencies`, externalized `@sinclair/typebox`, and switched to shared ESM chunks (`~297 KB` unpacked vs `~905 KB` in 0.9.2).
+- **Catalog discovery metadata**: updated `description` and `keywords` (`prompt`, `prompts`, `prompt-rewriter`, `multilingual`, `i18n`) for clearer search and category indexing on `pi.dev/packages`.
+
 ## 0.9.2
 
 - **Single unambiguous `/lingual` command & Hub picker**: removed ambiguous `/l` and `/lang` aliases; bare `/lingual` now opens a hub combining quick mode switches (`0` Off, `1` Companion, `2` Direct, custom modes) with Language Pair, Preset Loadout, Translation Model, and Settings/Help submenus.

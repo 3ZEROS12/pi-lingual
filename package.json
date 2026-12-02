@@ -1,7 +1,7 @@
 {
   "name": "pi-lingual",
   "version": "0.9.2",
-  "description": "Bilingual companion and prompt rewriter for Pi Coding Agent — companion HUD, direct technical translation, and custom mode presets.",
+  "description": "Translate and rewrite prompts in Pi Coding Agent — live bilingual companion HUD (spoken/written/vocab), code-safe technical translation, and spec/commit presets.",
   "type": "module",
   "main": "dist/index.js",
   "module": "dist/index.js",
@@ -10,12 +10,12 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "default": "./dist/index.js"
     },
     "./core": {
       "types": "./dist/core.d.ts",
       "import": "./dist/core.js",
-      "require": "./dist/core.cjs"
+      "default": "./dist/core.js"
     }
   },
   "files": [
@@ -40,7 +40,7 @@
     "image": "https://raw.githubusercontent.com/3ZEROS12/pi-lingual/main/assets/demo-animated-en.svg"
   },
   "scripts": {
-    "build": "tsup src/index.ts src/extension.ts src/core.ts --format esm,cjs --dts --clean --no-splitting --external @earendil-works/pi-coding-agent --external @earendil-works/pi-tui",
+    "build": "tsup src/index.ts src/extension.ts src/core.ts --format esm --dts --clean --external @earendil-works/pi-coding-agent --external @earendil-works/pi-tui --external @sinclair/typebox",
     "typecheck": "tsc --noEmit",
     "pretest": "npm run build",
     "test": "npx tsx --test --test-concurrency=1 tests/**/*.test.ts",
@@ -48,11 +48,20 @@
     "prepack": "npm run build"
   },
   "keywords": [
+    "pi",
     "pi-package",
+    "pi-coding-agent",
     "pi-extension",
     "translate",
     "translator",
     "translation",
+    "prompt",
+    "prompts",
+    "prompt-rewriter",
+    "prompt-enhancement",
+    "bilingual",
+    "multilingual",
+    "i18n",
     "developer-translate",
     "ai-translate",
     "pi-translate",
@@ -60,10 +69,13 @@
     "spoken-english",
     "technical-writing",
     "coding-agent",
-    "developer-tools",
-    "bilingual",
-    "prompt-enhancement"
+    "developer-tools"
   ],
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "@sinclair/typebox": "*"
+  },
   "author": "Jason Song <jiaxinsong312@gmail.com>",
   "license": "MIT",
   "repository": {
