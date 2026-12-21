@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.4 - 2026-12-21
+
+- **Pi 1.10 compatibility**: bumped devDependencies to `@earendil-works/pi-coding-agent` and `@earendil-works/pi-tui` `^1.10.0` and added `@sinclair/typebox` `^0.34.52`; added `npm run check` (`typecheck` + `test`). Omitted `reasoning` from model requests when effort is `off` (Pi treats a missing option as off, while literal `"off"` enabled Anthropic thinking and broke `max_tokens`).
+
 ## 0.9.3
 
 - **Host peer dependencies & 67% smaller package bundle**: declared `@earendil-works/pi-coding-agent`, `@earendil-works/pi-tui`, and `@sinclair/typebox` in `peerDependencies`, externalized `@sinclair/typebox`, and switched to shared ESM chunks (`~297 KB` unpacked vs `~905 KB` in 0.9.2).

@@ -216,13 +216,19 @@ export function listSelectableModels(ctx: ExtensionContext, settings?: PiSetting
   });
 }
 
-/** Maps a requested effort onto the target model's declared thinking-level support. */
-function capabilityReasoning(model: any, effort: string): string | undefined {
-  if (!model?.reasoning) return undefined;
-  const map = model.thinkingLevelMap;
+/**
+ * Maps a requested effort onto the target model's declared thinking-level support.
+ * "off" is omitted from the request: Pi providers treat a missing reasoning option as off, while
+ * passing the literal "off" turns Anthropic thinking on and can yield an empty max_tokens.
+ */
+function capabilityReasoning(model: unknown, effort: string): string | undefined {
+  if (!model || typeof model !== "object") return undefined;
+  const candidate = model as { reasoning?: unknown; thinkingLevelMap?: Record<string, string | null | undefined> };
+  if (!candidate.reasoning) return undefined;
+  const map = candidate.thinkingLevelMap;
   if (effort === "off") {
-    if (map?.off === null) return map?.minimal !== null ? "minimal" : undefined;
-    return "off";
+    if (map?.off !== null) return undefined;
+    return map?.minimal !== null ? "minimal" : undefined;
   }
   return map?.[effort] === null ? undefined : effort;
 }

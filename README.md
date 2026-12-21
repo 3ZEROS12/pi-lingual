@@ -49,7 +49,7 @@ Apply presets with `/lingual loadout <id>`:
 /lingual reasoning        # picker or off (default) | minimal | low | medium | high
 /lingual reply            # picker or on | off | toggle
 /lingual mode             # mode manager (switch, new, edit, clone, toggle, rm, reset)
-/lingual default | status | lock | unlock
+/lingual default | status | lock | unlock | copy | last | help
 ```
 
 Tip: Bare commands open interactive pickers, `Tab` completes inline arguments, or simply ask the agent in chat — `lingual_config` updates settings and custom modes live.
@@ -77,5 +77,11 @@ Every mode in `~/.pi/agent/lingual.json` is declarative JSON:
 - `direct` bypasses models automatically on non-Latin sources whose draft already begins with an English imperative verb.
 - Card layout uses UAX #11 display widths and borderless wrapping (`<= 9` tree lines, `<= 2` preview lines).
 - External edits to `lingual.json` hot-reload on the next input; `/lingual 0` clears card and badge.
+
+## Development
+
+```bash
+npm run check   # typecheck + build + tests
+```
 
 MIT © [Jason Song](https://github.com/3ZEROS12)

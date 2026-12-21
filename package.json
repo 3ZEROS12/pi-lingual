@@ -1,6 +1,6 @@
 {
   "name": "pi-lingual",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "description": "Translate and rewrite prompts in Pi Coding Agent — live bilingual companion HUD (spoken/written/vocab), code-safe technical translation, and spec/commit presets.",
   "type": "module",
   "main": "dist/index.js",
@@ -42,6 +42,7 @@
   "scripts": {
     "build": "tsup src/index.ts src/extension.ts src/core.ts --format esm --dts --clean --external @earendil-works/pi-coding-agent --external @earendil-works/pi-tui --external @sinclair/typebox",
     "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm test",
     "pretest": "npm run build",
     "test": "npx tsx --test --test-concurrency=1 tests/**/*.test.ts",
     "e2e": "tsc --noEmit -p tsconfig.e2e.json && npx tsx --test --test-concurrency=1 tests/e2e/*.e2e.ts",
@@ -87,7 +88,9 @@
   },
   "homepage": "https://github.com/3ZEROS12/pi-lingual#readme",
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "^1.7.0",
+    "@earendil-works/pi-coding-agent": "^1.10.0",
+    "@earendil-works/pi-tui": "^1.10.0",
+    "@sinclair/typebox": "^0.34.52",
     "@types/node": "^26.6.2",
     "tsup": "^8.5.1",
     "tsx": "^4.23.15",

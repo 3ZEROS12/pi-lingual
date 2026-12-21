@@ -49,7 +49,7 @@ pi install npm:pi-lingual
 /lingual reasoning        # 交互选择或 off（默认）| minimal | low | medium | high
 /lingual reply            # 交互选择或 on | off | toggle
 /lingual mode             # 模式管理菜单（switch | new | edit | clone | toggle | rm | reset）
-/lingual default | status | lock | unlock
+/lingual default | status | lock | unlock | copy | last | help
 ```
 
 提示：所有子命令不带参数都会打开交互菜单；行内输入参数按 `Tab` 补全；也可以直接在对话里让 agent 帮你配置（内置 `lingual_config` 工具支持直接查看、切换设置或创建自定义模式）。
@@ -77,5 +77,11 @@ pi install npm:pi-lingual
 - 当源语言为非拉丁字符而草稿本身已是英文祈使句时，`direct` 自动免模型直通。
 - 卡片采用 UAX #11 字符宽度计算与无闭合边框换行（树卡 `<= 9` 行、预览 `<= 2` 行）。
 - 外部手动改写 `lingual.json` 下一次输入热重载；`/lingual 0` 清理徽标与卡片。
+
+## 开发
+
+```bash
+npm run check   # 类型检查 + 构建 + 测试
+```
 
 MIT © [Jason Song](https://github.com/3ZEROS12)

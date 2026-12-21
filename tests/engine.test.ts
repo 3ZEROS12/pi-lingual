@@ -561,7 +561,7 @@ test("completer: createModelCompleter defaults reasoning to off and maps thinkin
   );
   const text = await defaultCompleter("system", "user");
   assert.match(text, /"spoken":"ok"/);
-  assert.equal(defaultCalls[0].reasoning, "off");
+  assert.equal("reasoning" in defaultCalls[0], false);
   assert.equal(defaultCalls[0].maxTokens, 2200);
 
   const minimalModel = fakeModel("openai", "gpt-4o", {
