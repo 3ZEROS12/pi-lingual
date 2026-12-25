@@ -49,10 +49,12 @@ pi install npm:pi-lingual
 /lingual reasoning        # 交互选择或 off（默认）| minimal | low | medium | high
 /lingual reply            # 交互选择或 on | off | toggle
 /lingual mode             # 模式管理菜单（switch | new | edit | clone | toggle | rm | reset）
-/lingual default | status | lock | unlock | copy | last | help
+/lingual default | status | preview | lock | unlock | copy | last | help
 ```
 
-提示：所有子命令不带参数都会打开交互菜单；行内输入参数按 `Tab` 补全；也可以直接在对话里让 agent 帮你配置（内置 `lingual_config` 工具支持直接查看、切换设置或创建自定义模式）。
+每次成功翻译会自动追加到本地 `~/.pi/agent/lingual/history/YYYY-MM.jsonl`（可在 `lingual.json` 中用 `"history": { "enabled": false }` 关闭，或用 `"dir"` 改目录）。`/lingual preview` 会把全部归档写入新的独立 HTML 快照到 `~/.pi/agent/lingual/preview/`，删除上一份快照并用默认浏览器打开——无需本地服务、不联网。
+
+提示：所有子命令不带参数都会打开交互菜单；行内输入参数按 `Tab` 补全。
 
 快捷键：`alt+c` 复制当前或上一张卡片；`alt+r` 原地改写编辑器草稿且不发送（跳过 `/` 或 `!`，模型思考期间若有新输入则放弃覆盖，目标为剪贴板时直接复制）。
 
@@ -77,6 +79,7 @@ pi install npm:pi-lingual
 - 当源语言为非拉丁字符而草稿本身已是英文祈使句时，`direct` 自动免模型直通。
 - 卡片采用 UAX #11 字符宽度计算与无闭合边框换行（树卡 `<= 9` 行、预览 `<= 2` 行）。
 - 外部手动改写 `lingual.json` 下一次输入热重载；`/lingual 0` 清理徽标与卡片。
+- companion / direct / 自定义模式的成功翻译会自动归档；`/lingual preview` 生成可读的静态 HTML 档案，展示原文、译文、槽位、词汇与模式信息。
 
 ## 开发
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Local translation archive and `/lingual preview`**: each successful companion, direct, or custom-mode translation is appended as one JSON line to `~/.pi/agent/lingual/history/YYYY-MM.jsonl` (disable or relocate with `history` in `lingual.json`). `/lingual preview` renders the whole archive into a single self-contained HTML snapshot (plain CSS/JS, no server, no network) under `~/.pi/agent/lingual/preview/`, replaces the previous snapshot, and opens it in the default browser. The page groups records by day, supports range/search filtering and expand/collapse, and renders companion registers, transform slots, vocab, and inline code safely.
+
 ## 0.9.4 - 2026-12-21
 
 - **Pi 1.10 compatibility**: bumped devDependencies to `@earendil-works/pi-coding-agent` and `@earendil-works/pi-tui` `^1.10.0` and added `@sinclair/typebox` `^0.34.52`; added `npm run check` (`typecheck` + `test`). Omitted `reasoning` from model requests when effort is `off` (Pi treats a missing option as off, while literal `"off"` enabled Anthropic thinking and broke `max_tokens`).

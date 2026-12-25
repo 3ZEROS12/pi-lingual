@@ -49,10 +49,12 @@ Apply presets with `/lingual loadout <id>`:
 /lingual reasoning        # picker or off (default) | minimal | low | medium | high
 /lingual reply            # picker or on | off | toggle
 /lingual mode             # mode manager (switch, new, edit, clone, toggle, rm, reset)
-/lingual default | status | lock | unlock | copy | last | help
+/lingual default | status | preview | lock | unlock | copy | last | help
 ```
 
-Tip: Bare commands open interactive pickers, `Tab` completes inline arguments, or simply ask the agent in chat — `lingual_config` updates settings and custom modes live.
+Successful translations are appended locally to `~/.pi/agent/lingual/history/YYYY-MM.jsonl` (disable with `"history": { "enabled": false }` in `lingual.json`, relocate with `"dir"`). `/lingual preview` writes the whole archive into a fresh self-contained HTML snapshot under `~/.pi/agent/lingual/preview/`, deletes the previous snapshot, and opens it in the default browser — no server, no network.
+
+Tip: Bare commands open interactive pickers, `Tab` completes inline arguments.
 
 Keys: `alt+c` copies the current/last card; `alt+r` rewrites the editor draft in place without sending (skips `/` or `!`, keeps draft if you kept typing, copies when targeting clipboard).
 
@@ -77,6 +79,7 @@ Every mode in `~/.pi/agent/lingual.json` is declarative JSON:
 - `direct` bypasses models automatically on non-Latin sources whose draft already begins with an English imperative verb.
 - Card layout uses UAX #11 display widths and borderless wrapping (`<= 9` tree lines, `<= 2` preview lines).
 - External edits to `lingual.json` hot-reload on the next input; `/lingual 0` clears card and badge.
+- Successful companion/direct/custom-mode translations are archived locally; `/lingual preview` opens a readable static HTML archive of original text, translations, slots, vocab, and mode metadata.
 
 ## Development
 

@@ -817,7 +817,6 @@ test("commands: /lingual default selects the startup mode and help documents the
   assert.ok(help.includes("mode [list|new|edit|clone|add|rm|toggle|reset]"));
   assert.ok(help.includes("reasoning [off|minimal|low|medium|high]"));
   assert.ok(help.includes("reply [on|off|toggle]"));
-  assert.ok(help.includes("lingual_config"));
   assert.ok(help.includes("keys: alt+c copy · alt+r rewrite editor"));
   await handlers.masterCommandHandler("?", ctx);
   assert.ok(lastNotification(h).msg.includes("/lingual · picker"));

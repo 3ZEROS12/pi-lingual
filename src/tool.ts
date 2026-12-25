@@ -229,11 +229,6 @@ export function registerLingualConfigTool(pi: ExtensionAPI, deps: LingualToolDep
     label: "Lingual Config",
     description:
       "Inspect or update pi-lingual translation settings, language pairs, preset loadouts, and declarative custom modes in ~/.pi/agent/lingual.json with live HUD sync. Use only when the user asks to inspect, troubleshoot, or configure pi-lingual — never to translate regular messages manually.",
-    promptSnippet: "Inspect or update pi-lingual translation settings, language pairs, loadouts, and custom modes",
-    promptGuidelines: [
-      "Use `lingual_config` when the user asks to configure, switch languages/modes/models, troubleshoot, or create custom modes for pi-lingual.",
-      "Do not call `lingual_config` for normal prompts meant for automatic companion or rewrite translation.",
-    ],
     parameters: LINGUAL_CONFIG_SCHEMA,
     renderCall(rawArgs, theme) {
       const args = (rawArgs && typeof rawArgs === "object" ? rawArgs : {}) as Partial<LingualToolParams>;

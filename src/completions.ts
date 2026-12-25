@@ -45,6 +45,7 @@ const SUBCOMMAND_HINTS: Record<string, string> = {
   lock: "lock current active mode",
   unlock: "unlock active mode",
   status: "show settings and lingual.json path",
+  preview: "write all archived translations to a local HTML snapshot",
   copy: "copy current or last card",
   last: "redraw last card",
   help: "commands, shortcuts, and agent config tips",
