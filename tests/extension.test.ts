@@ -1107,3 +1107,71 @@ test("extension: session_start honors persisted startup and new-session defaults
     `new sessions must honor defaultMode: ${newDefault.statusAfterStart}`
   );
 });
+
+test("extension: successful companion and transform translations append to the local archive", async (t) => {
+  const archiveDir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-lingual-archive-"));
+  const previousDir = process.env.PI_LINGUAL_HISTORY_DIR;
+  process.env.PI_LINGUAL_HISTORY_DIR = archiveDir;
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const pi = makePi();
+    const factory = await loadExtension();
+    factory(pi);
+    const ctx = makeCtx(
+      [
+        JSON.stringify({
+          spoken: "Check all current plugins.",
+          spoken_meaning: "检查所有当前插件",
+          written: "Inspect the active extension inventory.",
+          written_meaning: "审查活动扩展清单",
+          vocab: "inspect (审查) · inventory (清单)",
+        }),
+        JSON.stringify({ direct: "Rename the helper to parse_config.", vocab: "rename (重命名)" }),
+        JSON.stringify({ direct: "Make the archive helper asynchronous.", vocab: "asynchronous (异步的)" }),
+      ],
+      (content) => content.some((line) => line.includes("[Vocab]"))
+    );
+
+    await fireLifecycle(pi, "session_start", { reason: "new" }, ctx.ctx);
+    await fireInput(pi, ctx.ctx, "アーカイブが正しく保存されるか確認してください");
+    t.mock.timers.tick(100);
+    await ctx.cardReady;
+
+    await runCommand(pi, "lingual", "lang zh en", ctx.ctx);
+    await runCommand(pi, "lingual", "2", ctx.ctx);
+    const transformed = await fireInput(pi, ctx.ctx, "把这个helper重命名成 parse_config");
+    assert.equal(transformed.action, "transform");
+
+    ctx.ctx.ui.setEditorText("把归档辅助函数改成异步");
+    await pi.shortcuts["alt+r"].handler(ctx.ctx);
+
+    const files = fs.readdirSync(archiveDir).filter((name) => name.endsWith(".jsonl"));
+    assert.equal(files.length, 1);
+    const records = fs
+      .readFileSync(path.join(archiveDir, files[0]), "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    assert.equal(records.length, 3);
+    const companion = records.find((entry) => entry.mode === "companion");
+    assert.ok(companion, "companion translation must be archived");
+    assert.equal(companion.spoken, "Check all current plugins.");
+    assert.equal(companion.written, "Inspect the active extension inventory.");
+    assert.equal(companion.spokenMeaning, "检查所有当前插件");
+    assert.equal(companion.writtenMeaning, "审查活动扩展清单");
+    assert.equal(companion.vocab, "inspect (审查) · inventory (清单)");
+    const direct = records.find((entry) => entry.mode === "direct");
+    assert.ok(direct, "transform translation must be archived");
+    assert.equal(direct.transformed, "Rename the helper to parse_config.");
+    assert.deepEqual(direct.slots, [{ id: "direct", label: "Spec", content: "Rename the helper to parse_config." }]);
+    assert.equal(direct.vocab, "rename (重命名)");
+    const draft = records.find((entry) => entry.transformed === "Make the archive helper asynchronous.");
+    assert.ok(draft, "alt+r rewrite must be archived");
+    assert.equal(draft.mode, "direct");
+  } finally {
+    t.mock.timers.reset();
+    if (previousDir === undefined) delete process.env.PI_LINGUAL_HISTORY_DIR;
+    else process.env.PI_LINGUAL_HISTORY_DIR = previousDir;
+    fs.rmSync(archiveDir, { recursive: true, force: true });
+  }
+});

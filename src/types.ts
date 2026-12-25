@@ -58,6 +58,11 @@ export interface SlotResult {
   role?: SlotRole;
 }
 
+export interface HistoryConfig {
+  enabled?: boolean;
+  dir?: string;
+}
+
 export interface LingualConfig {
   endpoint?: string;
   apiKey?: string;
@@ -75,6 +80,7 @@ export interface LingualConfig {
   replyInSourceLang?: boolean;
   temperature?: number;
   reasoning?: ReasoningEffort;
+  history?: HistoryConfig;
   timeoutMs?: number;
   killList?: string[];
   configured?: boolean;

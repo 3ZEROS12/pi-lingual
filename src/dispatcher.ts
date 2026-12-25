@@ -11,6 +11,7 @@ import { copyToClipboard, hasActiveUI, safeClearWidget } from "./context.js";
 import { createModelCompleter } from "./completer.js";
 import { formatLoadingMessage } from "./layout/card.js";
 import {
+  archiveTransformPrompt,
   createEditorRewriter,
   graftSanitizedAttachments,
   notify,
@@ -19,6 +20,7 @@ import {
   warningOnce,
   type InputDispatcherDeps,
 } from "./rewriter.js";
+import { recordPromptTranslation } from "./history.js";
 
 export { createEditorRewriter, type InputDispatcherDeps };
 
@@ -160,6 +162,20 @@ export function createInputDispatcher(deps: InputDispatcherDeps) {
           .then((result) => {
             if (!result || !session.isLatest(generation) || signal.aborted || state.mode === "off") return;
             session.setPageResult(0, result, generation);
+            recordPromptTranslation({
+              original: promptToTranslate,
+              transformed: result.written || result.spoken || "",
+              spoken: result.spoken,
+              spokenMeaning: result.nativeSpoken,
+              written: result.written,
+              writtenMeaning: result.nativeWritten,
+              vocab: result.vocab,
+              mode: currentMode.id,
+              modeName: currentMode.name,
+              sourceLang: rt.inputLang,
+              targetLang: rt.outputLang,
+              cwd: ctx.cwd || process.cwd(),
+            });
             const target = activeCtx(ctx);
             if (!target) return;
             if (rt.target === "clipboard") {
@@ -210,6 +226,14 @@ export function createInputDispatcher(deps: InputDispatcherDeps) {
         notify(ctx, "[lingual] prompt rewrite timed out; original prompt passed", "warning");
         return { action: "continue" };
       }
+      archiveTransformPrompt({
+        prompt: promptToTranslate,
+        mode: currentMode,
+        rt,
+        candidates: output.candidates,
+        result: output.result,
+        cwd: ctx.cwd || process.cwd(),
+      });
       session.setPageResult(0, output.result, generation);
       hud.renderHudWidget(ctx, output.result, rt, { isLong });
       const finalText = graftSanitizedAttachments(pickDispatchText(output.candidates, rt), sanitized);

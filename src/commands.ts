@@ -11,6 +11,8 @@ import { copyToClipboard } from "./context.js";
 import { listSelectableModels, resolveTargetModelDetails, type PiSettingsSnapshot } from "./completer.js";
 import { createLingualArgumentCompleter, REASONING_LEVELS } from "./completions.js";
 import { createModeCommandHandler } from "./mode-commands.js";
+import { readHistory } from "./history.js";
+import { openPreviewFile, writePreviewSnapshot } from "./preview.js";
 import {
   hasInteractiveSelect,
   pickDefaultModeInteractive,
@@ -23,7 +25,7 @@ import {
 
 export { createLingualArgumentCompleter };
 
-export interface CommandDeps { state: ExtensionState; session: LingualSessionController; hud: HudManager; getSettings?: () => PiSettingsSnapshot | undefined; clearPendingTimers?: () => void }
+export interface CommandDeps { state: ExtensionState; session: LingualSessionController; hud: HudManager; getSettings?: () => PiSettingsSnapshot | undefined; clearPendingTimers?: () => void; openPreview?: (file: string) => boolean | Promise<boolean> }
 
 export interface CommandHandlers {
   masterCommandHandler: (args: string | undefined, ctx: ExtensionContext) => Promise<void>;
@@ -315,6 +317,28 @@ export function createCommandHandlers(deps: CommandDeps): CommandHandlers {
     hud.renderHudWidget(ctx, result, hud.activeRuntime());
   };
 
+  const showPreview = async (ctx: ExtensionContext): Promise<void> => {
+    const records = readHistory();
+    const written = writePreviewSnapshot(records);
+    if (!written) {
+      notify(ctx, "[lingual] preview: could not write archive snapshot", "warning");
+      return;
+    }
+    let opened = false;
+    try {
+      opened = typeof deps.openPreview === "function" ? await deps.openPreview(written.file) : await openPreviewFile(written.file);
+    } catch {
+      opened = false;
+    }
+    notify(
+      ctx,
+      opened
+        ? `[lingual] preview: ${records.length} records -> ${written.file}`
+        : `[lingual] preview: ${records.length} records -> ${written.file} (open the file manually)`,
+      opened ? "info" : "warning"
+    );
+  };
+
   const showHelp = (ctx: ExtensionContext): void => {
     notify(ctx, [
       `[lingual] ${state.sourceLang} ⇄ ${state.targetLang} · mode: ${state.mode}`,
@@ -322,7 +346,8 @@ export function createCommandHandlers(deps: CommandDeps): CommandHandlers {
       "  mode [list|new|edit|clone|add|rm|toggle|reset]   loadout [list|<id>]",
       "  lang [list|swap|<code>|<src> <target>]   model [<id>|fast|session]",
       "  reasoning [off|minimal|low|medium|high]   reply [on|off|toggle]",
-      "  default [<mode>] · lock · unlock · status · copy · last · help",
+      "  default [<mode>] · lock · unlock · status · preview · copy · last · help",
+      "  preview: write all archived translations to a local HTML snapshot and open it",
       "  tips: bare subcommands open pickers · Tab completes args · ask agent via lingual_config",
       "  keys: alt+c copy · alt+r rewrite editor",
     ].join("\n"));
@@ -333,7 +358,7 @@ export function createCommandHandlers(deps: CommandDeps): CommandHandlers {
     model: (rest, ctx) => (rest ? setModelValue(rest, ctx) : chooseModel(ctx)),
     reasoning: setReasoning, reply: setReply, default: setDefaultMode,
     lock: (_rest, ctx) => setLock(true, ctx), unlock: (_rest, ctx) => setLock(false, ctx),
-    status: (_rest, ctx) => showStatus(ctx), copy: copyLast,
+    status: (_rest, ctx) => showStatus(ctx), preview: (_rest, ctx) => showPreview(ctx), copy: copyLast,
     last: (_rest, ctx) => showLast(ctx), help: (_rest, ctx) => showHelp(ctx),
   };
   const aliases: Record<string, string> = { modes: "mode", preset: "loadout", language: "lang", effort: "reasoning", "?": "help" };

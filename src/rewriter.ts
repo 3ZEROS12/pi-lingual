@@ -28,6 +28,7 @@ import {
 } from "./context.js";
 import { createModelCompleter, type PiSettingsSnapshot } from "./completer.js";
 import { renderStatusCard } from "./hud.js";
+import { recordPromptTranslation } from "./history.js";
 
 export type Completer = NonNullable<LingualConfig["complete"]>;
 
@@ -92,6 +93,34 @@ export function pickDispatchText(candidates: PromptCandidate[], rt: ModeRuntime)
     candidates[0]?.content ||
     ""
   );
+}
+
+/** Archives one completed transform run with its mode-specific rewrite slots. */
+export function archiveTransformPrompt(input: {
+  prompt: string;
+  mode: { id: string; name: string };
+  rt: ModeRuntime;
+  candidates: PromptCandidate[];
+  result: LingualResult;
+  cwd?: string;
+}): void {
+  const { prompt, mode, rt, candidates, result, cwd } = input;
+  const slots = rt.slots
+    .filter((slot) => slot.role !== "vocab" && slot.role !== "source")
+    .map((slot) => candidates.find((candidate) => candidate.id === slot.id))
+    .filter((candidate): candidate is PromptCandidate => Boolean(candidate && candidate.content.trim()))
+    .map((candidate) => ({ id: candidate.id, label: candidate.label, content: candidate.content }));
+  recordPromptTranslation({
+    original: prompt,
+    transformed: pickDispatchText(candidates, rt),
+    mode: mode.id,
+    modeName: mode.name,
+    ...(slots.length > 0 ? { slots } : {}),
+    vocab: result.vocab,
+    sourceLang: rt.inputLang,
+    targetLang: rt.outputLang,
+    cwd,
+  });
 }
 
 /** Runs one mode against the model and shapes candidates into a renderable card result. */
@@ -225,6 +254,14 @@ export function createEditorRewriter(deps: TransformDeps): (ctx: ExtensionContex
         notify(ctx, "[lingual] draft rewrite timed out; text unchanged", "warning");
         return false;
       }
+      archiveTransformPrompt({
+        prompt,
+        mode: currentMode,
+        rt,
+        candidates: output.candidates,
+        result: output.result,
+        cwd: ctx.cwd || process.cwd(),
+      });
       let finalText = graftSanitizedAttachments(pickDispatchText(output.candidates, rt), sanitized);
       if (
         rt.target !== "clipboard" &&

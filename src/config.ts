@@ -166,6 +166,13 @@ function normalizeStoredConfig(target: Record<string, unknown>): Partial<Lingual
   set("globalKillList", asStringList(target.globalKillList));
   set("killList", asStringList(target.killList));
   set("modes", sanitizeModes(target.modes));
+  if (isRecord(target.history)) {
+    const enabled = typeof target.history.enabled === "boolean" ? target.history.enabled : undefined;
+    const dir = asString(target.history.dir);
+    if (enabled !== undefined || dir) {
+      cfg.history = { ...(enabled !== undefined ? { enabled } : {}), ...(dir ? { dir } : {}) };
+    }
+  }
   return cfg;
 }
 
