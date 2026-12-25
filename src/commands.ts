@@ -348,7 +348,7 @@ export function createCommandHandlers(deps: CommandDeps): CommandHandlers {
       "  reasoning [off|minimal|low|medium|high]   reply [on|off|toggle]",
       "  default [<mode>] · lock · unlock · status · preview · copy · last · help",
       "  preview: write all archived translations to a local HTML snapshot and open it",
-      "  tips: bare subcommands open pickers · Tab completes args · ask agent via lingual_config",
+      "  tips: bare subcommands open pickers · Tab completes args",
       "  keys: alt+c copy · alt+r rewrite editor",
     ].join("\n"));
   };

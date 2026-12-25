@@ -90,7 +90,8 @@ function makeToolHarness() {
 test("lingual_config tool exposes status, updates settings/languages/locks, and syncs live HUD", async () => {
   const { tool, state, statuses, widgets, ctx, getTimersCleared } = makeToolHarness();
   assert.ok(tool, "extension must register lingual_config tool");
-  assert.ok(tool.promptSnippet && tool.promptGuidelines?.length);
+  assert.equal(tool.promptSnippet, undefined);
+  assert.equal(tool.promptGuidelines, undefined);
 
   const initial = await tool.execute("t1", { action: "list_options" }, undefined, undefined, ctx);
   assert.ok(initial.content[0].text.includes("preset loadouts:"));

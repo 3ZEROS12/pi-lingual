@@ -54,7 +54,7 @@ pi install npm:pi-lingual
 
 每次成功翻译会自动追加到本地 `~/.pi/agent/lingual/history/YYYY-MM.jsonl`（可在 `lingual.json` 中用 `"history": { "enabled": false }` 关闭，或用 `"dir"` 改目录）。`/lingual preview` 会把全部归档写入新的独立 HTML 快照到 `~/.pi/agent/lingual/preview/`，删除上一份快照并用默认浏览器打开——无需本地服务、不联网。
 
-提示：所有子命令不带参数都会打开交互菜单；行内输入参数按 `Tab` 补全；也可以直接在对话里让 agent 帮你配置（内置 `lingual_config` 工具支持直接查看、切换设置或创建自定义模式）。
+提示：所有子命令不带参数都会打开交互菜单；行内输入参数按 `Tab` 补全。
 
 快捷键：`alt+c` 复制当前或上一张卡片；`alt+r` 原地改写编辑器草稿且不发送（跳过 `/` 或 `!`，模型思考期间若有新输入则放弃覆盖，目标为剪贴板时直接复制）。
 

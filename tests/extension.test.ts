@@ -332,7 +332,6 @@ test("extension: registers single unambiguous /lingual command, shortcuts, event
 
   assert.deepEqual(Object.keys(pi.commands), ["lingual"]);
   assert.ok(pi.commands.lingual.description?.includes("/lingual"));
-  assert.ok(pi.commands.lingual.description?.includes("lingual_config"));
 
   assert.deepEqual(Object.keys(pi.shortcuts).sort(), ["alt+c", "alt+r"]);
   for (const key of ["alt+c", "alt+r"]) {

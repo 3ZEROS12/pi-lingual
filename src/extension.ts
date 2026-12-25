@@ -22,7 +22,6 @@ import { createCommandHandlers, createLingualArgumentCompleter } from "./command
 import { createLingualAutocompleteProvider, type AutocompleteProviderLike } from "./completions.js";
 import { createHudManager } from "./hud.js";
 import { createEditorRewriter, createInputDispatcher } from "./dispatcher.js";
-import { registerLingualConfigTool } from "./tool.js";
 
 export { extractRecentContextAnchor } from "./context.js";
 
@@ -126,10 +125,8 @@ export default function (pi: ExtensionAPI) {
     lastContext = null;
   });
 
-  registerLingualConfigTool(pi, { state, session, hud, getSettings, clearPendingTimers });
-
   pi.registerCommand("lingual", {
-    description: "Lingual bilingual companion & rewriter (/lingual for hub, Tab for args, or ask agent via lingual_config)",
+    description: "Lingual bilingual companion & rewriter (/lingual for hub, Tab for args)",
     handler: handlers.masterCommandHandler,
     getArgumentCompletions: createLingualArgumentCompleter(state),
   });

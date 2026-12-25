@@ -54,7 +54,7 @@ Apply presets with `/lingual loadout <id>`:
 
 Successful translations are appended locally to `~/.pi/agent/lingual/history/YYYY-MM.jsonl` (disable with `"history": { "enabled": false }` in `lingual.json`, relocate with `"dir"`). `/lingual preview` writes the whole archive into a fresh self-contained HTML snapshot under `~/.pi/agent/lingual/preview/`, deletes the previous snapshot, and opens it in the default browser — no server, no network.
 
-Tip: Bare commands open interactive pickers, `Tab` completes inline arguments, or simply ask the agent in chat — `lingual_config` updates settings and custom modes live.
+Tip: Bare commands open interactive pickers, `Tab` completes inline arguments.
 
 Keys: `alt+c` copies the current/last card; `alt+r` rewrites the editor draft in place without sending (skips `/` or `!`, keeps draft if you kept typing, copies when targeting clipboard).
 

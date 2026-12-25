@@ -7,7 +7,7 @@
 ## Product Surface
 - Two core modes plus off: `companion` (pass-through prompt + async bilingual HUD), `direct` (transform prompt, keep code and stack traces untouched), `off` (no widget, no calls).
 - Declarative custom modes via `CustomModeConfig` (`prompt`, `delivery`, `includeGitDiff`, `avoid`, `vocab`, `reasoning`, plus legacy `flow`, `action`, `hud`, `target`, `killList`), plus preset loadouts `spec`, `commit`, `oss`, `yap` through `/lingual loadout`.
-- Command: single unambiguous `/lingual`; bare subcommands open interactive `select` hub & pickers (`lang`, `mode`, `loadout`, `model`, `reasoning`, `reply`, `default`), `addAutocompleteProvider` enables `Tab` argument completions, and `lingual_config` lets agents inspect/configure `lingual.json` + custom modes live without touching `before_agent_start`.
+- Command: single unambiguous `/lingual`; bare subcommands open interactive `select` hub & pickers (`lang`, `mode`, `loadout`, `model`, `reasoning`, `reply`, `default`), `addAutocompleteProvider` enables `Tab` argument completions. No tool, prompt guidelines, or skills are injected into the system prompt; the package must not ship a `skills/` directory or `pi.skills` entry, so agents discover usage by reading the package itself.
 - Local archive: successful translations append to `~/.pi/agent/lingual/history/YYYY-MM.jsonl`; `/lingual preview` writes one self-contained HTML snapshot under `~/.pi/agent/lingual/preview/` (no server/network), deletes the previous snapshot, and opens it.
 - Shortcuts: `alt+c`, `alt+r`.
 
